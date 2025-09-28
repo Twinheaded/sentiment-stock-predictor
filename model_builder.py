@@ -22,7 +22,7 @@ def create_model(sequence_length, num_features):
     return model
 
 
-def create_dl_model(n_layers: int, layer_size: int, layer_type: str, input_shape: tuple, dropout_rate: float = 0.2):
+def create_dl_model(n_layers: int, layer_size: int, layer_type: str, input_shape: tuple, dropout_rate: float = 0.2, output_sequence_length: int = 1):
     """
     Dynamically creates a Deep Learning model.
 
@@ -32,6 +32,8 @@ def create_dl_model(n_layers: int, layer_size: int, layer_type: str, input_shape
         layer_type (str): The type of recurrent layer to use ('LSTM', 'GRU', or 'RNN').
         input_shape (tuple): The shape of the input data (e.g., (sequence_length, n_features)).
         dropout_rate (float): The dropout rate for regularization.
+        output_sequence_length (int): The number of output units, for multistep prediction.
+
 
     Returns:
         A compiled TensorFlow Keras model.
@@ -65,9 +67,8 @@ def create_dl_model(n_layers: int, layer_size: int, layer_type: str, input_shape
         # This randomly sets a fraction of input units to 0 at each update during training.
         model.add(Dropout(dropout_rate))
 
-    # Add the final output layer. A Dense layer is used for this.
-    # The number of units is 1, as we are predicting a single value (e.g., stock price).
-    model.add(Dense(1))
+    # Add the final output layer. It will have 'output_sequence_length' units.
+    model.add(Dense(output_sequence_length))
 
     # Compile the model. The optimizer and loss function can be changed based on the experiments.
     model.compile(optimizer='adam', 

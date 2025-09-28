@@ -54,18 +54,19 @@ def load_and_process_data(
         df[col] = scaler.fit_transform(df[[col]])
         scalers[col] = scaler
     result['scalers'] = scalers
-
-    # Create the target 'future' column
-    df['future'] = df['Close'].shift(-lookup_step)
-    df.dropna(inplace=True)
-
+    
     # Create sequences of data for the LSTM model
-    sequences = deque(maxlen=n_steps)
     sequence_data = []
-    for entry, target in zip(df[feature_columns].values, df['future'].values):
-        sequences.append(entry)
-        if len(sequences) == n_steps:
-            sequence_data.append([np.array(sequences), target])
+    
+    # Iterate over the dataframe to create sequences
+    for i in range(len(df) - n_steps - lookup_step + 1):
+        # The input sequence is the data for the last 'n_steps' days
+        input_sequence = df[feature_columns].iloc[i: i + n_steps].values
+        
+        # The target is a sequence of the next 'lookup_step' closing prices
+        target_sequence = df['Close'].iloc[i + n_steps: i + n_steps + lookup_step].values
+        
+        sequence_data.append((input_sequence, target_sequence))
 
     # Convert to numpy arrays
     X, y = [], []

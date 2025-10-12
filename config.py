@@ -23,3 +23,10 @@ EPOCHS = 50
 EXPERIMENTS = [
     {"name": "LSTM_2_layers_128_units_50_epochs_batch_32", "layer_type": "LSTM", "n_layers": 2, "layer_size": 128, "epochs": 50, "batch_size": 32},
 ]
+
+# -- ARIMA Parameters for Ensemble --
+ARIMA_PARAMETERS = {
+    "p": 1,
+    "d": 1,
+    "q": 1
+}

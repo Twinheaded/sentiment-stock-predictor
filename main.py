@@ -3,6 +3,7 @@ import pandas as pd
 import numpy as np
 from datetime import timedelta
 
+from ensemble import run_ensemble_prediction
 from data_processor import load_and_process_data
 from model_builder import create_dl_model
 from task_3_market_analyzer.visualizer import plot_backtest, plot_future_forecast
@@ -10,7 +11,7 @@ import config
 
 def main():
     parser = argparse.ArgumentParser(description="Stock Prediction and Analysis Tool")
-    parser.add_argument("action", choices=["predict", "backtest", "test"], help="The action to perform")
+    parser.add_argument("action", choices=["predict", "backtest", "test", "ensemble"], help="The action to perform")
     args = parser.parse_args()
 
     if args.action == "predict":
@@ -19,6 +20,8 @@ def main():
         run_backtest()
     elif args.action == "test":
         run_model_tester()
+    elif args.action == "ensemble":
+        run_ensemble_prediction()
 
 def run_prediction():
     """

@@ -1,6 +1,7 @@
 import os
 import numpy as np
 import pandas as pd
+import pandas_ta as ta
 import yfinance as yf
 from sklearn.preprocessing import MinMaxScaler
 from sklearn.model_selection import train_test_split
@@ -45,7 +46,16 @@ def load_and_process_data(
 
     # Prepare result dictionary and handle missing values
     result = {'df': df.copy()}
+
+    # Calculate technical indicators using pandas_ta
+    df['Return'] = df['Close'].pct_change()
+    df.ta.sma(length=10, append=True, col_names=('SMA_10',))
+    df.ta.ema(length=20, append=True, col_names=('EMA_20',))
+    df.ta.rsi(length=14, append=True, col_names=('RSI_14',))
+    
+    # The first few rows will have NaN values, so we fill them forward
     df.ffill(inplace=True)
+    df.dropna(inplace=True) # Drop any remaining NaNs at the beginning
 
     # Scale features and store scalers
     scalers = {}

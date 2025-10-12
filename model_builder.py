@@ -2,6 +2,7 @@ import tensorflow as tf
 from tensorflow.keras.models import Sequential
 from tensorflow.keras.layers import LSTM, GRU, SimpleRNN, Dense, Dropout
 from tensorflow.keras.metrics import RootMeanSquaredError
+from tensorflow.keras.optimizers import Adam
 
 def create_model(sequence_length, num_features):
     """
@@ -22,7 +23,7 @@ def create_model(sequence_length, num_features):
     return model
 
 
-def create_dl_model(n_layers: int, layer_size: int, layer_type: str, input_shape: tuple, dropout_rate: float = 0.2, output_sequence_length: int = 1):
+def create_dl_model(n_layers: int, layer_size: int, layer_type: str, input_shape: tuple, dropout_rate: float = 0.2, output_sequence_length: int = 1, learning_rate: float = 0.001):
     """
     Dynamically creates a Deep Learning model.
 
@@ -70,9 +71,12 @@ def create_dl_model(n_layers: int, layer_size: int, layer_type: str, input_shape
     # Add the final output layer. It will have 'output_sequence_length' units.
     model.add(Dense(output_sequence_length))
 
-    # Compile the model. The optimizer and loss function can be changed based on the experiments.
-    model.compile(optimizer='adam', 
-                  loss='mean_squared_error', 
-                  metrics=['mae', RootMeanSquaredError(name='rmse')])
+    # Create an Adam optimizer with the specified learning rate
+    optimizer = Adam(learning_rate=learning_rate)
     
+    # Compile the model with the new optimizer
+    model.compile(optimizer=optimizer, 
+                loss='mean_squared_error', 
+                metrics=['mae', RootMeanSquaredError(name='rmse')])
+
     return model

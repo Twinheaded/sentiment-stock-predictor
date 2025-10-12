@@ -3,6 +3,7 @@ import mplfinance as mpf
 import matplotlib.pyplot as plt
 import numpy as np
 from datetime import timedelta
+import pandas_ta as ta
 
 def plot_candlestick_chart(df, ticker, n_days=1):
     """
@@ -85,9 +86,17 @@ def plot_future_forecast(model, data, config):
     """
     close_scaler = data['scalers']['Close']
     
-    # --- START OF CORRECTION ---
     # Get the original full dataframe
     full_df = data['df'].copy()
+
+    # Perform the same feature engineering on the full dataframe
+    # This ensures the dataframe has all the columns needed for scaling and prediction
+    full_df['Return'] = full_df['Close'].pct_change()
+    full_df.ta.sma(length=10, append=True, col_names=('SMA_10',))
+    full_df.ta.ema(length=20, append=True, col_names=('EMA_20',))
+    full_df.ta.rsi(length=14, append=True, col_names=('RSI_14',))
+    full_df.ffill(inplace=True)
+    full_df.dropna(inplace=True)
 
     # Scale all feature columns using the saved scalers from the data dictionary
     for col in config.FEATURE_COLUMNS:
@@ -95,8 +104,7 @@ def plot_future_forecast(model, data, config):
 
     # Extract the last N_STEPS rows of the scaled features from the full dataframe
     last_sequence_scaled = full_df[config.FEATURE_COLUMNS].tail(config.N_STEPS).values
-    # --- END OF CORRECTION ---
-
+    
     # Reshape for prediction
     last_sequence_scaled = np.expand_dims(last_sequence_scaled, axis=0)
 

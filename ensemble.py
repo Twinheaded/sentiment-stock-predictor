@@ -3,6 +3,7 @@ import pandas as pd
 from statsmodels.tsa.statespace.sarimax import SARIMAX
 import matplotlib.pyplot as plt
 from datetime import timedelta
+import pandas_ta as ta
 
 from data_processor import load_and_process_data
 from model_builder import create_dl_model
@@ -40,7 +41,7 @@ def run_ensemble_prediction():
         batch_size=config.BATCH_SIZE,
         epochs=config.EPOCHS,
         validation_data=(data["X_test"], data["y_test"]),
-        verbose=0
+        verbose=1
     )
     print("Deep Learning model trained.")
 
@@ -56,13 +57,11 @@ def run_ensemble_prediction():
 
     # 4. Train the SARIMA model on the residuals
     print("Training SARIMA model on residuals...")
-    # We define the order manually here. This is a point for experimentation.
-    # order=(p, d, q) for non-seasonal components
-    # seasonal_order=(P, D, Q, m) for seasonal components
+    # Parameters are now loaded from the config file for easy experimentation
     sarima_model = SARIMAX(
         residuals,
-        order=(1, 1, 1),
-        seasonal_order=(1, 1, 1, 12),
+        order=config.SARIMA_ORDER,
+        seasonal_order=config.SARIMA_SEASONAL_ORDER,
         enforce_stationarity=False,
         enforce_invertibility=False
     )
@@ -73,6 +72,15 @@ def run_ensemble_prediction():
     # 5. Make future forecasts
     # First, get the last sequence from the full dataset to forecast with the DL model
     full_df = data['df'].copy()
+    
+    full_df['Return'] = full_df['Close'].pct_change()
+    full_df.ta.sma(length=10, append=True, col_names=('SMA_10',))
+    full_df.ta.ema(length=20, append=True, col_names=('EMA_20',))
+    full_df.ta.rsi(length=14, append=True, col_names=('RSI_14',))
+    
+    full_df.ffill(inplace=True)
+    full_df.dropna(inplace=True)    
+    
     for col in config.FEATURE_COLUMNS:
         full_df[col] = data['scalers'][col].transform(full_df[[col]])
     last_sequence_scaled = np.expand_dims(full_df[config.FEATURE_COLUMNS].tail(config.N_STEPS).values, axis=0)

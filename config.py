@@ -1,9 +1,9 @@
 # -- Data Parameters --
 TICKER = "CBA.AX"
-START_DATE = "2015-01-01"
+START_DATE = "2020-01-01"
 END_DATE = "2023-12-31"
-N_STEPS = 120  # Number of days in a sequence
-LOOKUP_STEP = 60  # Number of days to predict into the future
+N_STEPS = 60  # Number of days in a sequence
+LOOKUP_STEP = 5  # Number of days to predict into the future
 FEATURE_COLUMNS = ['Open', 'High', 'Low', 'Close', 'Volume']
 TEST_SIZE = 0.2
 SPLIT_BY_DATE = True

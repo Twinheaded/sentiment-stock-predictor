@@ -92,10 +92,11 @@ def plot_backtest_and_forecast(model, data, config, title_suffix=""):
     last_date = data['df'].index[-1]
     future_dates = [last_date + timedelta(days=x) for x in range(1, config.LOOKUP_STEP + 1)]
 
+
     # --- Plotting ---
     plt.title(f'Model Performance & Forecast for {config.TICKER}{title_suffix}')
     plt.xlabel('Date')
-    plt.ylabel('Close Price AUD ($)')
+    plt.ylabel('Close Price USD ($)')
 
     # Plot historical data (last 100 days for context before backtest starts)
     plot_start_date = backtest_dates[0] - timedelta(days=100)
@@ -176,7 +177,7 @@ def plot_backtest_and_forecast_ensemble(dl_model, sarima_results, data, config):
 
     plt.xlabel('Date' if is_date_axis else 'Test Sample Index')
     
-    plt.ylabel('Close Price AUD ($)')
+    plt.ylabel('Close Price USD ($)')
 
     # Plot historical data context (adjusting based on date availability)
     try:

@@ -1,5 +1,5 @@
 # -- Data Parameters --
-TICKER = "ANZ.AX"
+TICKER = "IBM"
 START_DATE = "2020-01-01"
 END_DATE = "2023-12-31"
 N_STEPS = 60  # Number of days in a sequence

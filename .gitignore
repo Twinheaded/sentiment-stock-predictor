@@ -4,3 +4,34 @@ env/
 .env/
 __pycache__/
 *.pyc
+
+# API Keys - IMPORTANT: Never commit these!
+api_keys.py
+
+# Sentiment data cache
+sentiment_cache/
+
+# Model checkpoints and outputs
+*.h5
+*.keras
+models/
+checkpoints/
+
+# Data files
+*.csv
+*.json
+data_cache/
+
+# IDE specific files
+.vscode/
+.idea/
+*.swp
+*.swo
+*~
+
+# OS specific files
+.DS_Store
+Thumbs.db
+
+# Jupyter notebooks checkpoints
+.ipynb_checkpoints/

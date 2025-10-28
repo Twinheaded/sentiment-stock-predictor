@@ -45,7 +45,7 @@ def load_and_process_data(
         df.to_csv(filename, index_label='Date')
 
     # Prepare result dictionary and handle missing values
-    result = {'df': df.copy()}
+    result = {'df': df.copy()} # Store original df before processing
 
     # Calculate technical indicators using pandas_ta
     df['Return'] = df['Close'].pct_change()
@@ -56,6 +56,11 @@ def load_and_process_data(
     # The first few rows will have NaN values, so we fill them forward
     df.ffill(inplace=True)
     df.dropna(inplace=True) # Drop any remaining NaNs at the beginning
+    
+    # We need the dates from the processed dataframe to align with sequences
+    processed_dates = df.index
+
+
 
     # Scale features and store scalers
     scalers = {}
@@ -68,6 +73,13 @@ def load_and_process_data(
     # Create sequences of data for the LSTM model
     sequence_data = []
     
+
+    # The date for a target 'y' corresponds to the *last* day of its sequence
+    # e.g., y[i] (target) corresponds to the date at index i + n_steps + lookup_step - 1
+    # We will just store the date for the *first* target day
+    sequence_dates = [] 
+
+    
     # Iterate over the dataframe to create sequences
     for i in range(len(df) - n_steps - lookup_step + 1):
         # The input sequence is the data for the last 'n_steps' days
@@ -77,6 +89,12 @@ def load_and_process_data(
         target_sequence = df['Close'].iloc[i + n_steps: i + n_steps + lookup_step].values
         
         sequence_data.append((input_sequence, target_sequence))
+        
+
+        # The first target (y[i][0]) corresponds to the date at index [i + n_steps]
+        sequence_dates.append(processed_dates[i + n_steps])
+
+
 
     # Convert to numpy arrays
     X, y = [], []
@@ -85,6 +103,10 @@ def load_and_process_data(
         y.append(target)
     X = np.array(X)
     y = np.array(y)
+    
+    # Convert dates list to numpy array as well
+    sequence_dates = np.array(sequence_dates)
+
 
     # Split data into training and testing sets
     if split_by_date:
@@ -93,9 +115,21 @@ def load_and_process_data(
         result["y_train"] = y[:train_samples]
         result["X_test"]  = X[train_samples:]
         result["y_test"]  = y[train_samples:]
+        
+        result["test_dates"] = sequence_dates[train_samples:]
+
+        
     else:
-        result["X_train"], result["X_test"], result["y_train"], result["y_test"] = train_test_split(
-            X, y, test_size=test_size, shuffle=shuffle
+        X_train, X_test, y_train, y_test, dates_train, dates_test = train_test_split(
+            X, y, sequence_dates, test_size=test_size, shuffle=shuffle
         )
+        result["X_train"] = X_train
+        result["y_train"] = y_train
+        result["X_test"] = X_test
+        result["y_test"] = y_test
+        
+
+        result["test_dates"] = dates_test
+
 
     return result

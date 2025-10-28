@@ -2,25 +2,22 @@ import argparse
 import pandas as pd
 import numpy as np
 from datetime import timedelta
-# Keras callbacks for improving training
 from tensorflow.keras.callbacks import EarlyStopping, ReduceLROnPlateau
 
 # Your project's modules
 from data_processor import load_and_process_data
 from model_builder import create_dl_model
-from task_3_market_analyzer.visualizer import plot_backtest, plot_future_forecast
+from task_3_market_analyzer.visualizer import plot_backtest_and_forecast
 from ensemble import run_ensemble_prediction
 import config
 
 def main():
     parser = argparse.ArgumentParser(description="Stock Prediction and Analysis Tool")
-    parser.add_argument("action", choices=["predict", "backtest", "test", "ensemble"], help="The action to perform")
+    parser.add_argument("action", choices=["predict", "test", "ensemble"], help="The action to perform")
     args = parser.parse_args()
 
     if args.action == "predict":
         run_prediction()
-    elif args.action == "backtest":
-        run_backtest()
     elif args.action == "test":
         run_model_tester()
     elif args.action == "ensemble":
@@ -41,6 +38,10 @@ def run_prediction():
         shuffle=config.SHUFFLE,
         split_by_date=config.SPLIT_BY_DATE
     )
+    
+    if not config.SPLIT_BY_DATE:
+        print("Warning: Running prediction/backtest plot with SPLIT_BY_DATE=False. Backtest plot dates might not be sequential if SHUFFLE=True.")
+
     n_features = data["X_train"].shape[2]
     model = create_dl_model(
         n_layers=config.N_LAYERS,
@@ -48,7 +49,8 @@ def run_prediction():
         layer_type=config.LAYER_TYPE,
         input_shape=(data["X_train"].shape[1], n_features),
         output_sequence_length=config.LOOKUP_STEP,
-        learning_rate=config.LEARNING_RATE
+        learning_rate=config.LEARNING_RATE,
+        dropout_rate=config.DROPOUT_RATE
     )
     
     callbacks = []
@@ -62,49 +64,9 @@ def run_prediction():
         epochs=config.EPOCHS,
         validation_data=(data["X_test"], data["y_test"]),
         callbacks=callbacks,
-        shuffle=config.SHUFFLE # Use shuffle setting from config
+        shuffle=config.SHUFFLE
     )
-    plot_future_forecast(model, data, config)
-
-def run_backtest():
-    """
-    Runs the backtesting flow for the main DL model.
-    """
-    print("--- Running Backtest ---")
-    data = load_and_process_data(
-        config.TICKER,
-        config.START_DATE,
-        config.END_DATE,
-        n_steps=config.N_STEPS,
-        feature_columns=config.FEATURE_COLUMNS,
-        lookup_step=config.LOOKUP_STEP,
-        shuffle=config.SHUFFLE,
-        split_by_date=config.SPLIT_BY_DATE
-    )
-    n_features = data["X_train"].shape[2]
-    model = create_dl_model(
-        n_layers=config.N_LAYERS,
-        layer_size=config.LAYER_SIZE,
-        layer_type=config.LAYER_TYPE,
-        input_shape=(data["X_train"].shape[1], n_features),
-        output_sequence_length=config.LOOKUP_STEP,
-        learning_rate=config.LEARNING_RATE
-    )
-    
-    callbacks = []
-    if config.EARLY_STOPPING:
-        callbacks.append(EarlyStopping(monitor='val_loss', patience=config.PATIENCE, restore_best_weights=True))
-    callbacks.append(ReduceLROnPlateau(monitor='val_loss', factor=0.1, patience=3, verbose=1, min_lr=1e-7))
-    
-    model.fit(
-        data["X_train"], data["y_train"],
-        batch_size=config.BATCH_SIZE,
-        epochs=config.EPOCHS,
-        validation_data=(data["X_test"], data["y_test"]),
-        callbacks=callbacks,
-        shuffle=config.SHUFFLE # Use shuffle setting from config
-    )
-    plot_backtest(model, data, config)
+    plot_backtest_and_forecast(model, data, config)
 
 def run_model_tester():
     """
@@ -129,7 +91,8 @@ def run_model_tester():
     callbacks = []
     if config.EARLY_STOPPING:
         callbacks.append(EarlyStopping(monitor='val_loss', patience=config.PATIENCE, restore_best_weights=True))
-    callbacks.append(ReduceLROnPlateau(monitor='val_loss', factor=0.1, patience=3, verbose=1, min_lr=1e-7))
+    if config.LEARNING_RATE > 1e-6: # Add Plateau only if LR is not already super small
+        callbacks.append(ReduceLROnPlateau(monitor='val_loss', factor=0.1, patience=3, verbose=1, min_lr=1e-7))
 
     for exp_config in config.EXPERIMENTS:
         print(f"--- Running Experiment: {exp_config['name']} ---")
@@ -138,8 +101,9 @@ def run_model_tester():
             layer_size=exp_config["layer_size"],
             layer_type=exp_config["layer_type"],
             input_shape=(config.N_STEPS, n_features),
-            output_sequence_length=config.LOOKUP_STEP, 
-            learning_rate=config.LEARNING_RATE 
+            output_sequence_length=config.LOOKUP_STEP,
+            learning_rate=config.LEARNING_RATE,
+            dropout_rate=config.DROPOUT_RATE # Added dropout rate from config
         )
         history = model.fit(
             data["X_train"], data["y_train"],

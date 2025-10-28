@@ -4,25 +4,6 @@ from tensorflow.keras.layers import LSTM, GRU, SimpleRNN, Dense, Dropout
 from tensorflow.keras.metrics import RootMeanSquaredError
 from tensorflow.keras.optimizers import Adam
 
-def create_model(sequence_length, num_features):
-    """
-    Creates, compiles, and returns the LSTM model.
-    """
-    model = Sequential()
-    # First LSTM layer with return_sequences=True to pass sequences to the next layer
-    model.add(LSTM(128, return_sequences=True, input_shape=(sequence_length, num_features)))
-    # Second LSTM layer
-    model.add(LSTM(64, return_sequences=False))
-    # A fully connected dense layer
-    model.add(Dense(25))
-    # The output layer with a single unit for the prediction
-    model.add(Dense(1))
-
-    # Compile the model for training
-    model.compile(optimizer='adam', loss='mean_squared_error')
-    return model
-
-
 def create_dl_model(n_layers: int, layer_size: int, layer_type: str, input_shape: tuple, dropout_rate: float = 0.2, output_sequence_length: int = 1, learning_rate: float = 0.001):
     """
     Dynamically creates a Deep Learning model.

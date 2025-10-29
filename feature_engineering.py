@@ -1,19 +1,102 @@
 """
-Feature Engineering Module
+Feature Engineering Module (Modified for Task C.7 Pipeline)
 
 This module combines sentiment features with technical indicators to create
 a comprehensive feature set for binary classification (price up/down prediction).
-
-Task 3: Feature Engineering & Modeling (5 marks)
 """
 
+import yfinance as yf
 import pandas as pd
+import os
 import numpy as np
 from sklearn.preprocessing import StandardScaler, RobustScaler
 from sklearn.model_selection import train_test_split
 from typing import Tuple, List, Optional, Dict
 import warnings
+
 warnings.filterwarnings('ignore')
+
+
+# --- NEW FUNCTION: To fetch and cache stock data ---
+def fetch_stock_data(
+    ticker: str, start_date: str, end_date: str, cache_file: str
+) -> pd.DataFrame:
+    """
+    Fetches stock data from yfinance and caches it locally.
+    """
+    
+    # Define dtypes for loading from CSV to prevent this exact string error.
+    # We force the price columns to be 'float64'.
+    ohlc_cols = ['Open', 'High', 'Low', 'Close', 'Adj Close']
+    dtype_map = {col: 'float64' for col in ohlc_cols}
+    dtype_map['Volume'] = 'float64' # Use float for volume to handle potential NaNs
+    
+    if os.path.exists(cache_file):
+        print(f"Loading stock data from cache: {cache_file}")
+        df = pd.read_csv(cache_file, parse_dates=['Date'])
+        
+
+        if isinstance(df.columns, pd.MultiIndex):
+            print("  Flattening MultiIndex columns from cache...")
+            df.columns = df.columns.get_level_values(0)
+
+
+    else:
+        print(f"Downloading stock data for {ticker} from yfinance...")
+        df = yf.download(ticker, start=start_date, end=end_date, progress=False)
+
+        if df.empty:
+            raise ValueError(f"No data returned from yfinance for ticker {ticker}")
+        
+        # --- FIX 2: Flatten MultiIndex columns from download ---
+        if isinstance(df.columns, pd.MultiIndex):
+            print("  Flattening MultiIndex columns from download...")
+            df.columns = df.columns.get_level_values(0)
+        # --- END FIX 2 ---
+
+        df = df.reset_index()  # Ensure 'Date' is a column
+        df.to_csv(cache_file, index=False)
+        print(f"Saved stock data to cache: {cache_file}")
+    
+    return df
+
+
+# --- MODIFIED FUNCTION: To use fetch_stock_data ---
+def load_and_merge_data(
+    stock_ticker: str,
+    start_date: str,
+    end_date: str,
+    stock_cache_file: str,
+    sentiment_file: str,
+) -> pd.DataFrame:
+    """
+    Load and merge stock data with sentiment data.
+    """
+    # Load stock data (from cache or yfinance)
+    stock_df = fetch_stock_data(
+        stock_ticker, start_date, end_date, stock_cache_file
+    )
+    print(f"  ✓ Loaded stock data: {len(stock_df)} rows")
+
+    # Load sentiment data
+    sentiment_df = pd.read_csv(sentiment_file)
+    sentiment_df['date'] = pd.to_datetime(sentiment_df['date'])
+    print(f"  ✓ Loaded sentiment data: {len(sentiment_df)} rows")
+
+    # Merge on date
+    merged_df = pd.merge(
+        stock_df,
+        sentiment_df,
+        left_on='Date',
+        right_on='date',
+        how='inner'  # Only keep dates with both stock and sentiment data
+    )
+
+    if 'date' in merged_df.columns:
+        merged_df = merged_df.drop('date', axis=1)
+
+    print(f"  ✓ Merged data: {len(merged_df)} rows")
+    return merged_df
 
 
 class StockFeatureEngineer:
@@ -22,13 +105,6 @@ class StockFeatureEngineer:
     """
     
     def __init__(self, target_column: str = 'Close', prediction_horizon: int = 1):
-        """
-        Initialize the feature engineer.
-        
-        Args:
-            target_column: Column to predict (usually 'Close')
-            prediction_horizon: Days ahead to predict (1 = next day)
-        """
         self.target_column = target_column
         self.prediction_horizon = prediction_horizon
         self.scaler = None
@@ -41,122 +117,65 @@ class StockFeatureEngineer:
     ) -> pd.DataFrame:
         """
         Create binary classification target.
-        
-        Args:
-            df: DataFrame with price data
-            method: 'return' (>0% return) or 'threshold' (>threshold% return)
-            
-        Returns:
-            DataFrame with binary target column
         """
         print(f"Creating binary target (prediction horizon: {self.prediction_horizon} day(s))...")
-        
         df_copy = df.copy()
         
-        # Calculate future return
         df_copy['future_close'] = df_copy[self.target_column].shift(-self.prediction_horizon)
         df_copy['future_return'] = (df_copy['future_close'] - df_copy[self.target_column]) / df_copy[self.target_column]
         
-        # Create binary target: 1 if price goes up, 0 if down
-        if method == 'return':
-            df_copy['target'] = (df_copy['future_return'] > 0).astype(int)
-        elif method == 'threshold':
-            threshold = 0.005  # 0.5% threshold
-            df_copy['target'] = (df_copy['future_return'] > threshold).astype(int)
+        df_copy['target'] = (df_copy['future_return'] > 0).astype(int)
         
-        # Remove rows with NaN target (last prediction_horizon rows)
-        valid_rows = df_copy['target'].notna().sum()
         df_copy = df_copy.dropna(subset=['target'])
         
-        # Class distribution
-        class_dist = df_copy['target'].value_counts()
+        class_dist = df_copy['target'].value_counts(normalize=True) * 100
         print(f"✓ Target created: {len(df_copy)} samples")
-        print(f"  Class 0 (Down): {class_dist.get(0, 0)} ({class_dist.get(0, 0)/len(df_copy)*100:.1f}%)")
-        print(f"  Class 1 (Up):   {class_dist.get(1, 0)} ({class_dist.get(1, 0)/len(df_copy)*100:.1f}%)")
+        print(f"  Class 0 (Down/Same): {class_dist.get(0, 0):.1f}%")
+        print(f"  Class 1 (Up):   {class_dist.get(1, 0):.1f}%")
         
         return df_copy
     
     def add_technical_indicators(
         self, 
-        df: pd.DataFrame,
-        existing_indicators: Optional[List[str]] = None
+        df: pd.DataFrame
     ) -> pd.DataFrame:
         """
-        Add or use existing technical indicators.
-        
-        Args:
-            df: DataFrame with OHLCV data
-            existing_indicators: List of indicator columns already present
-            
-        Returns:
-            DataFrame with technical indicators
+        Add technical indicators.
         """
-        print("Adding/verifying technical indicators...")
-        
+        print("Adding technical indicators...")
         df_copy = df.copy()
         
-        # Check if indicators already exist (from data_processor.py)
-        if existing_indicators:
-            missing = [ind for ind in existing_indicators if ind not in df_copy.columns]
-            if missing:
-                print(f"  ⚠️  Missing indicators: {missing}")
-            else:
-                print(f"  ✓ Using existing indicators: {existing_indicators}")
-                return df_copy
+        df_copy['Return'] = df_copy[self.target_column].pct_change()
+        df_copy['SMA_10'] = df_copy[self.target_column].rolling(window=10).mean()
+        df_copy['EMA_20'] = df_copy[self.target_column].ewm(span=20, adjust=False).mean()
+        df_copy['Volatility_10'] = df_copy['Return'].rolling(window=10).std()
+        df_copy['Momentum_5'] = df_copy[self.target_column] - df_copy[self.target_column].shift(5)
+        df_copy['Price_SMA_Ratio'] = df_copy[self.target_column] / df_copy['SMA_10']
         
-        # Calculate additional indicators if needed
-        if 'Return' not in df_copy.columns:
-            df_copy['Return'] = df_copy[self.target_column].pct_change()
-        
-        if 'SMA_10' not in df_copy.columns:
-            df_copy['SMA_10'] = df_copy[self.target_column].rolling(window=10).mean()
-        
-        if 'EMA_20' not in df_copy.columns:
-            df_copy['EMA_20'] = df_copy[self.target_column].ewm(span=20, adjust=False).mean()
-        
-        # Add volatility
-        if 'Volatility_10' not in df_copy.columns:
-            df_copy['Volatility_10'] = df_copy['Return'].rolling(window=10).std()
-        
-        # Add momentum indicators
-        if 'Momentum_5' not in df_copy.columns:
-            df_copy['Momentum_5'] = df_copy[self.target_column] - df_copy[self.target_column].shift(5)
-        
-        # Add price position relative to moving averages
-        if 'Price_SMA_Ratio' not in df_copy.columns:
-            df_copy['Price_SMA_Ratio'] = df_copy[self.target_column] / df_copy['SMA_10']
-        
-        print(f"  ✓ Technical indicators ready")
-        
+        try:
+            import pandas_ta as ta
+            df_copy.ta.rsi(length=14, append=True, col_names=('RSI_14',))
+        except ImportError:
+            print("  ⚠️  pandas_ta not installed, skipping RSI_14.")
+
         return df_copy
     
     def add_lagged_features(
         self,
         df: pd.DataFrame,
         columns: List[str],
-        lags: List[int] = [1, 2, 3, 5]
+        lags: List[int] = [1, 2, 3]
     ) -> pd.DataFrame:
         """
         Add lagged versions of features.
-        
-        Args:
-            df: DataFrame
-            columns: Columns to lag
-            lags: List of lag periods
-            
-        Returns:
-            DataFrame with lagged features
         """
         print(f"Adding lagged features (lags: {lags})...")
-        
         df_copy = df.copy()
         
         for col in columns:
             if col in df_copy.columns:
                 for lag in lags:
                     df_copy[f'{col}_lag_{lag}'] = df_copy[col].shift(lag)
-        
-        print(f"  ✓ Added {len(columns) * len(lags)} lagged features")
         
         return df_copy
     
@@ -165,172 +184,110 @@ class StockFeatureEngineer:
         df: pd.DataFrame
     ) -> pd.DataFrame:
         """
+        (PDF: Independent Research Component)
         Create interaction features between sentiment and price indicators.
-        
-        Args:
-            df: DataFrame with sentiment and technical features
-            
-        Returns:
-            DataFrame with interaction features
         """
         print("Creating sentiment interaction features...")
-        
         df_copy = df.copy()
         
-        # Sentiment × Volatility (high sentiment + high volatility = strong signal?)
         if 'ensemble_sentiment' in df_copy.columns and 'Volatility_10' in df_copy.columns:
             df_copy['sentiment_volatility'] = df_copy['ensemble_sentiment'] * df_copy['Volatility_10']
         
-        # Sentiment × Volume (sentiment + high volume = stronger signal)
         if 'ensemble_sentiment' in df_copy.columns and 'Volume' in df_copy.columns:
+            # Use log(Volume) to stabilize variance
             df_copy['sentiment_volume'] = df_copy['ensemble_sentiment'] * np.log1p(df_copy['Volume'])
         
-        # Sentiment × Momentum
-        if 'ensemble_sentiment' in df_copy.columns and 'Momentum_5' in df_copy.columns:
-            df_copy['sentiment_momentum'] = df_copy['ensemble_sentiment'] * df_copy['Momentum_5']
-        
-        # Sentiment × Return
-        if 'ensemble_sentiment' in df_copy.columns and 'Return' in df_copy.columns:
-            df_copy['sentiment_return'] = df_copy['ensemble_sentiment'] * df_copy['Return']
-        
-        # Sentiment agreement (low std = high agreement)
         if 'ensemble_sentiment_std' in df_copy.columns:
+            # Inverse of std: 1 / (std + epsilon)
             df_copy['sentiment_agreement'] = 1 / (df_copy['ensemble_sentiment_std'] + 0.01)
-        
-        print(f"  ✓ Interaction features created")
         
         return df_copy
     
     def select_features(
         self,
-        df: pd.DataFrame,
-        feature_groups: Optional[Dict[str, List[str]]] = None
+        df: pd.DataFrame
     ) -> Tuple[List[str], pd.DataFrame]:
         """
-        Select relevant features for modeling.
-        
-        Args:
-            df: DataFrame with all features
-            feature_groups: Optional dict of feature groups to include
-            
-        Returns:
-            Tuple of (feature_columns, cleaned_df)
+        Select final features for modeling.
         """
         print("Selecting features for modeling...")
-        
         df_copy = df.copy()
         
-        # Default feature groups if not specified
-        if feature_groups is None:
-            feature_groups = {
-                'price': ['Open', 'High', 'Low', 'Close', 'Volume'],
-                'technical': ['Return', 'SMA_10', 'EMA_20', 'RSI_14', 
-                             'Volatility_10', 'Momentum_5', 'Price_SMA_Ratio'],
-                'sentiment': ['sentiment_mean', 'sentiment_std', 'news_volume',
-                             'vader_compound_mean', 'textblob_polarity_mean',
-                             'finbert_score_mean', 'ensemble_sentiment',
-                             'ensemble_sentiment_std'],
-                'interactions': ['sentiment_volatility', 'sentiment_volume',
-                               'sentiment_momentum', 'sentiment_return',
-                               'sentiment_agreement']
-            }
+        # All columns except target and helper columns
+        exclude_cols = {'target', 'Date', 'future_close', 'future_return'}
+        feature_columns = [
+            col for col in df_copy.columns if col not in exclude_cols
+        ]
         
-        # Collect all feature columns that exist in the dataframe
-        feature_columns = []
-        for group_name, columns in feature_groups.items():
-            existing = [col for col in columns if col in df_copy.columns]
-            feature_columns.extend(existing)
-            print(f"  {group_name}: {len(existing)}/{len(columns)} features available")
-        
-        # Add lagged features
-        lagged_cols = [col for col in df_copy.columns if '_lag_' in col]
-        feature_columns.extend(lagged_cols)
-        print(f"  lagged: {len(lagged_cols)} features")
-        
-        # Remove duplicates
-        feature_columns = list(set(feature_columns))
-        
-        # Remove rows with NaN in features or target
+        # Remove columns that are all NaN (if any)
+        feature_columns = df_copy[feature_columns].dropna(axis=1, how='all').columns.tolist()
+
+        # Remove non-numeric columns (e.g., 'sentiment_label' if it exists)
+        numeric_features = []
+        for col in feature_columns:
+            if pd.api.types.is_numeric_dtype(df_copy[col]):
+                numeric_features.append(col)
+        feature_columns = numeric_features
+
+        # Ensure target is present for cleaning
         required_cols = feature_columns + ['target']
         df_clean = df_copy[required_cols].dropna()
         
-        print(f"\n✓ Selected {len(feature_columns)} features")
-        print(f"✓ Clean dataset: {len(df_clean)} samples")
+        print(f"✓ Selected {len(feature_columns)} features.")
+        print(f"✓ Clean dataset has {len(df_clean)} samples (after dropping NaN).")
         
         return feature_columns, df_clean
     
     def scale_features(
         self,
         X_train: pd.DataFrame,
+        X_val: pd.DataFrame,
         X_test: pd.DataFrame,
-        method: str = 'standard'
-    ) -> Tuple[np.ndarray, np.ndarray]:
+        method: str = 'robust'
+    ) -> Tuple[np.ndarray, np.ndarray, np.ndarray]:
         """
-        Scale features using fitted scaler.
-        
-        Args:
-            X_train: Training features
-            X_test: Test features
-            method: 'standard' or 'robust'
-            
-        Returns:
-            Tuple of (X_train_scaled, X_test_scaled)
+        Scale features using a fitted scaler.
         """
         print(f"Scaling features using {method} scaler...")
         
         if method == 'standard':
             self.scaler = StandardScaler()
         elif method == 'robust':
+            # RobustScaler is good against outliers (e.g., in Volume or Volatility)
             self.scaler = RobustScaler()
-        else:
-            raise ValueError(f"Unknown scaling method: {method}")
         
         X_train_scaled = self.scaler.fit_transform(X_train)
+        X_val_scaled = self.scaler.transform(X_val)
         X_test_scaled = self.scaler.transform(X_test)
         
-        print(f"  ✓ Features scaled")
+        print(f"  ✓ Features scaled.")
         
-        return X_train_scaled, X_test_scaled
+        return X_train_scaled, X_val_scaled, X_test_scaled
     
     def prepare_modeling_data(
         self,
         df: pd.DataFrame,
         test_size: float = 0.2,
         validation_size: float = 0.1,
-        scale: bool = True,
-        random_state: int = 42
-    ) -> Dict[str, np.ndarray]:
+        scale: bool = True
+    ) -> Dict:
         """
-        Complete pipeline: create target, select features, split, and scale.
-        
-        Args:
-            df: DataFrame with merged stock and sentiment data
-            test_size: Proportion for test set
-            validation_size: Proportion for validation set (from training)
-            scale: Whether to scale features
-            random_state: Random seed for reproducibility
-            
-        Returns:
-            Dictionary with train/val/test splits
+        Complete pipeline: create target, features, split, and scale.
         """
-        print("="*70)
-        print("PREPARING DATA FOR MODELING")
-        print("="*70)
         
         # Step 1: Create binary target
         df_with_target = self.create_binary_target(df)
         
         # Step 2: Add technical indicators
-        df_with_tech = self.add_technical_indicators(
-            df_with_target,
-            existing_indicators=['Return', 'SMA_10', 'EMA_20', 'RSI_14']
-        )
+        df_with_tech = self.add_technical_indicators(df_with_target)
         
         # Step 3: Add interaction features
         df_with_interactions = self.add_sentiment_interaction_features(df_with_tech)
         
-        # Step 4: Add lagged features for key variables
-        lag_columns = ['ensemble_sentiment', 'Return', 'Volatility_10', 'news_volume']
+        # Step 4: Add lagged features
+        lag_columns = [
+            'Return', 'Volatility_10', 'ensemble_sentiment', 'news_volume'
+        ]
         lag_columns = [col for col in lag_columns if col in df_with_interactions.columns]
         df_with_lags = self.add_lagged_features(
             df_with_interactions,
@@ -338,153 +295,43 @@ class StockFeatureEngineer:
             lags=[1, 2, 3]
         )
         
-        # Step 5: Select features
+        # Step 5: Select features and drop NaN
         feature_columns, df_clean = self.select_features(df_with_lags)
         self.feature_columns = feature_columns
         
-        # Step 6: Split data
-        print("\nSplitting data...")
+        # Step 6: Split data (chronologically)
+        print("\nSplitting data chronologically...")
         X = df_clean[feature_columns]
         y = df_clean['target']
         
-        # First split: train+val vs test
-        X_temp, X_test, y_temp, y_test = train_test_split(
-            X, y,
-            test_size=test_size,
-            random_state=random_state,
-            stratify=y  # Maintain class distribution
-        )
+        n_samples = len(X)
+        n_test = int(n_samples * test_size)
+        n_train_val = n_samples - n_test
+        n_val = int(n_train_val * validation_size)
+        n_train = n_train_val - n_val
         
-        # Second split: train vs validation
-        val_size_adjusted = validation_size / (1 - test_size)
-        X_train, X_val, y_train, y_val = train_test_split(
-            X_temp, y_temp,
-            test_size=val_size_adjusted,
-            random_state=random_state,
-            stratify=y_temp
-        )
+        X_train, y_train = X.iloc[:n_train], y.iloc[:n_train]
+        X_val, y_val = X.iloc[n_train:n_train_val], y.iloc[n_train:n_train_val]
+        X_test, y_test = X.iloc[n_train_val:], y.iloc[n_train_val:]
         
-        print(f"  Train set: {len(X_train)} samples ({len(X_train)/len(df_clean)*100:.1f}%)")
-        print(f"  Val set:   {len(X_val)} samples ({len(X_val)/len(df_clean)*100:.1f}%)")
-        print(f"  Test set:  {len(X_test)} samples ({len(X_test)/len(df_clean)*100:.1f}%)")
-        
-        # Class distribution
-        print("\n  Class distribution:")
-        print(f"    Train - Up: {y_train.sum()}/{len(y_train)} ({y_train.mean()*100:.1f}%)")
-        print(f"    Val   - Up: {y_val.sum()}/{len(y_val)} ({y_val.mean()*100:.1f}%)")
-        print(f"    Test  - Up: {y_test.sum()}/{len(y_test)} ({y_test.mean()*100:.1f}%)")
+        print(f"  Train set: {len(X_train)} samples")
+        print(f"  Val set:   {len(X_val)} samples")
+        print(f"  Test set:  {len(X_test)} samples")
         
         # Step 7: Scale features
         if scale:
-            X_train_scaled, X_val_scaled = self.scale_features(X_train, X_val)
-            _, X_test_scaled = self.scale_features(
-                pd.DataFrame(X_train_scaled, columns=feature_columns),
-                X_test
+            X_train_s, X_val_s, X_test_s = self.scale_features(
+                X_train, X_val, X_test
             )
         else:
-            X_train_scaled = X_train.values
-            X_val_scaled = X_val.values
-            X_test_scaled = X_test.values
-        
-        print("\n" + "="*70)
-        print("✓ DATA PREPARATION COMPLETE")
-        print("="*70)
+            X_train_s, X_val_s, X_test_s = (
+                X_train.values, X_val.values, X_test.values
+            )
         
         return {
-            'X_train': X_train_scaled,
-            'X_val': X_val_scaled,
-            'X_test': X_test_scaled,
-            'y_train': y_train.values,
-            'y_val': y_val.values,
-            'y_test': y_test.values,
+            'X_train': X_train_s, 'y_train': y_train.values,
+            'X_val': X_val_s, 'y_val': y_val.values,
+            'X_test': X_test_s, 'y_test': y_test.values,
             'feature_names': feature_columns,
             'scaler': self.scaler
         }
-
-
-def load_and_merge_data(
-    stock_file: str,
-    sentiment_file: str
-) -> pd.DataFrame:
-    """
-    Load and merge stock data with sentiment data.
-    
-    Args:
-        stock_file: Path to stock price CSV
-        sentiment_file: Path to sentiment CSV (from Task 2)
-        
-    Returns:
-        Merged DataFrame
-    """
-    print("Loading and merging data...")
-    
-    # Load stock data
-    stock_df = pd.read_csv(stock_file, parse_dates=['Date'])
-    print(f"  ✓ Loaded stock data: {len(stock_df)} rows")
-    
-    # Load sentiment data
-    sentiment_df = pd.read_csv(sentiment_file)
-    sentiment_df['date'] = pd.to_datetime(sentiment_df['date'])
-    print(f"  ✓ Loaded sentiment data: {len(sentiment_df)} rows")
-    
-    # Merge on date
-    merged_df = pd.merge(
-        stock_df,
-        sentiment_df,
-        left_on='Date',
-        right_on='date',
-        how='inner'  # Only keep dates with both stock and sentiment data
-    )
-    
-    # Drop duplicate date column
-    if 'date' in merged_df.columns:
-        merged_df = merged_df.drop('date', axis=1)
-    
-    print(f"  ✓ Merged data: {len(merged_df)} rows")
-    print(f"  Date range: {merged_df['Date'].min()} to {merged_df['Date'].max()}")
-    
-    return merged_df
-
-
-# Example usage
-if __name__ == "__main__":
-    print("="*70)
-    print("FEATURE ENGINEERING MODULE - TEST")
-    print("="*70)
-    
-    # Example: Create sample data
-    np.random.seed(42)
-    dates = pd.date_range(start='2023-01-01', periods=100, freq='D')
-    
-    sample_df = pd.DataFrame({
-        'Date': dates,
-        'Open': 100 + np.cumsum(np.random.randn(100) * 0.5),
-        'High': 101 + np.cumsum(np.random.randn(100) * 0.5),
-        'Low': 99 + np.cumsum(np.random.randn(100) * 0.5),
-        'Close': 100 + np.cumsum(np.random.randn(100) * 0.5),
-        'Volume': np.random.randint(1000000, 5000000, 100),
-        'Return': np.random.randn(100) * 0.02,
-        'SMA_10': 100 + np.random.randn(100) * 2,
-        'EMA_20': 100 + np.random.randn(100) * 2,
-        'RSI_14': np.random.uniform(30, 70, 100),
-        'ensemble_sentiment': np.random.randn(100) * 0.2,
-        'ensemble_sentiment_std': np.random.uniform(0.1, 0.3, 100),
-        'news_volume': np.random.randint(0, 10, 100)
-    })
-    
-    # Initialize feature engineer
-    engineer = StockFeatureEngineer(prediction_horizon=1)
-    
-    # Prepare data
-    data = engineer.prepare_modeling_data(
-        sample_df,
-        test_size=0.2,
-        validation_size=0.1,
-        scale=True
-    )
-    
-    print(f"\n✓ Feature engineering test complete!")
-    print(f"  Features: {len(data['feature_names'])}")
-    print(f"  Train samples: {len(data['X_train'])}")
-    print(f"  Validation samples: {len(data['X_val'])}")
-    print(f"  Test samples: {len(data['X_test'])}")

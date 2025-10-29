@@ -1,135 +1,284 @@
+"""
+COS30018 - Task C.7: Sentiment-Based Stock Price Movement Prediction
+Main execution pipeline.
+
+This script consolidates the entire workflow as required by the PDF:
+1.  Data Collection: Fetches news articles.
+2.  Sentiment Analysis: Analyzes news and aggregates daily scores.
+3.  Modeling & Evaluation: Combines sentiment with stock data,
+    trains a baseline model (no sentiment) and an enhanced model
+    (with sentiment), and compares them.
+
+Usage:
+    - To run the full pipeline:
+      python main.py run-all
+
+    - To run individual steps:
+      python main.py collect-news
+      python main.py analyze-sentiment
+      python main.py train-models
+"""
+
 import argparse
+import os
+import sys
 import pandas as pd
-import numpy as np
-from datetime import timedelta
-from tensorflow.keras.callbacks import EarlyStopping, ReduceLROnPlateau
+import warnings
 
-# Your project's modules
-from data_processor import load_and_process_data
-from model_builder import create_dl_model
-from task_3_market_analyzer.visualizer import plot_backtest_and_forecast
-from ensemble import run_ensemble_prediction
-import config
+# --- Import Project Modules ---
+import task_c7_config as config
+from sentiment_data_collector import SentimentDataCollector
+from sentiment_analyzer import SentimentAnalyzer
+from feature_engineering import (
+    StockFeatureEngineer,
+    load_and_merge_data,
+)
+from classification_models import StockClassifier
 
-def main():
-    parser = argparse.ArgumentParser(description="Stock Prediction and Analysis Tool")
-    parser.add_argument("action", choices=["predict", "test", "ensemble"], help="The action to perform")
-    args = parser.parse_args()
+warnings.filterwarnings("ignore")
 
-    if args.action == "predict":
-        run_prediction()
-    elif args.action == "test":
-        run_model_tester()
-    elif args.action == "ensemble":
-        run_ensemble_prediction()
+# --- Helper Functions ---
 
-def run_prediction():
+def print_header(title):
+    """Prints a formatted header."""
+    print("\n" + "=" * 70)
+    print(f" {title.upper()} ".center(70, "="))
+    print("=" * 70)
+
+
+def check_api_keys():
+    """Checks if the api_keys.py file is configured."""
+    print("Checking for API keys...")
+    try:
+        from api_keys import ALPHA_VANTAGE_API_KEY
+
+        if "PASTE" in ALPHA_VANTAGE_API_KEY:
+            print(
+                "✗ Error: API key in api_keys.py is still the default value."
+            )
+            print(
+                "Please edit api_keys.py and add your Alpha Vantage API key."
+            )
+            sys.exit(1)
+        print("✓ API key loaded.")
+        return ALPHA_VANTAGE_API_KEY
+    except ImportError:
+        print("✗ Error: api_keys.py not found.")
+        print("Please create it from api_keys_template.py and add your key.")
+        sys.exit(1)
+
+
+def check_file_exists(filepath, instruction):
+    """Checks if a required file exists before proceeding."""
+    if not os.path.exists(filepath):
+        print(f"✗ Error: Required file not found: {filepath}")
+        print(f"Please run `python main.py {instruction}` first.")
+        return False
+    print(f"✓ Found required file: {filepath}")
+    return True
+
+
+# --- Pipeline Step 1: Data Collection ---
+
+def step_1_collect_news(api_key):
     """
-    Runs the future prediction flow with the main DL model.
+    (PDF: Data Collection & Preprocessing)
+    Collects raw news articles from Alpha Vantage.
     """
-    print("--- Running Future Prediction ---")
-    data = load_and_process_data(
-        config.TICKER,
-        config.START_DATE,
-        config.END_DATE,
-        n_steps=config.N_STEPS,
-        feature_columns=config.FEATURE_COLUMNS,
-        lookup_step=config.LOOKUP_STEP,
-        shuffle=config.SHUFFLE,
-        split_by_date=config.SPLIT_BY_DATE
-    )
-    
-    if not config.SPLIT_BY_DATE:
-        print("Warning: Running prediction/backtest plot with SPLIT_BY_DATE=False. Backtest plot dates might not be sequential if SHUFFLE=True.")
+    print_header("Step 1: Data Collection")
+    os.makedirs(config.NEWS_CACHE_DIR, exist_ok=True)
+    collector = SentimentDataCollector(ticker=config.TICKER)
 
-    n_features = data["X_train"].shape[2]
-    model = create_dl_model(
-        n_layers=config.N_LAYERS,
-        layer_size=config.LAYER_SIZE,
-        layer_type=config.LAYER_TYPE,
-        input_shape=(data["X_train"].shape[1], n_features),
-        output_sequence_length=config.LOOKUP_STEP,
-        learning_rate=config.LEARNING_RATE,
-        dropout_rate=config.DROPOUT_RATE
+    print(
+        f"Collecting news for {config.TICKER} from {config.START_DATE} to {config.END_DATE}..."
     )
-    
-    callbacks = []
-    if config.EARLY_STOPPING:
-        callbacks.append(EarlyStopping(monitor='val_loss', patience=config.PATIENCE, restore_best_weights=True))
-    callbacks.append(ReduceLROnPlateau(monitor='val_loss', factor=0.1, patience=3, verbose=1, min_lr=1e-7))
-
-    model.fit(
-        data["X_train"], data["y_train"],
-        batch_size=config.BATCH_SIZE,
-        epochs=config.EPOCHS,
-        validation_data=(data["X_test"], data["y_test"]),
-        callbacks=callbacks,
-        shuffle=config.SHUFFLE
+    news_df = collector.collect_alpha_vantage_news(
+        api_key=api_key,
+        start_date=config.START_DATE,
+        end_date=config.END_DATE,
     )
-    plot_backtest_and_forecast(model, data, config)
 
-def run_model_tester():
+    if news_df.empty:
+        print("✗ No news articles collected. Check API key or date range.")
+        sys.exit(1)
+
+    news_df.to_csv(config.RAW_NEWS_FILE, index=False)
+    print(f"✓ Saved {len(news_df)} articles to {config.RAW_NEWS_FILE}")
+
+
+# --- Pipeline Step 2: Sentiment Analysis ---
+
+def step_2_analyze_sentiment():
     """
-    Runs the model testing/experimentation flow.
+    (PDF: Sentiment Analysis)
+    Analyzes collected news with VADER, TextBlob, and FinBERT (if enabled).
+    Aggregates sentiment scores to a daily level.
     """
-    print("--- Running Model Tester ---")
-    
-    data = load_and_process_data(
-        config.TICKER,
-        config.START_DATE,
-        config.END_DATE,
-        n_steps=config.N_STEPS,
-        feature_columns=config.FEATURE_COLUMNS,
-        lookup_step=config.LOOKUP_STEP,
-        shuffle=config.SHUFFLE,
-        split_by_date=config.SPLIT_BY_DATE
-    )
-    n_features = data["X_train"].shape[2]
-    results = []
-    
-    
-    callbacks = []
-    if config.EARLY_STOPPING:
-        callbacks.append(EarlyStopping(monitor='val_loss', patience=config.PATIENCE, restore_best_weights=True))
-    if config.LEARNING_RATE > 1e-6: # Add Plateau only if LR is not already super small
-        callbacks.append(ReduceLROnPlateau(monitor='val_loss', factor=0.1, patience=3, verbose=1, min_lr=1e-7))
+    print_header("Step 2: Sentiment Analysis")
+    if not check_file_exists(config.RAW_NEWS_FILE, "collect-news"):
+        sys.exit(1)
 
-    for exp_config in config.EXPERIMENTS:
-        print(f"--- Running Experiment: {exp_config['name']} ---")
-        model = create_dl_model(
-            n_layers=exp_config["n_layers"],
-            layer_size=exp_config["layer_size"],
-            layer_type=exp_config["layer_type"],
-            input_shape=(config.N_STEPS, n_features),
-            output_sequence_length=config.LOOKUP_STEP,
-            learning_rate=config.LEARNING_RATE,
-            dropout_rate=config.DROPOUT_RATE # Added dropout rate from config
-        )
-        history = model.fit(
-            data["X_train"], data["y_train"],
-            batch_size=exp_config["batch_size"],
-            epochs=exp_config["epochs"],
-            validation_data=(data["X_test"], data["y_test"]),
-            callbacks=callbacks,
-            shuffle=config.SHUFFLE, # Use shuffle setting from config
-            verbose=0
-        )
-        final_val_loss = history.history['val_loss'][-1]
-        final_val_mae = history.history['val_mae'][-1]
-        final_val_rmse = history.history['val_rmse'][-1]
-        print(f"Final Validation Loss: {final_val_loss:.4f}")
-        print(f"Final Validation MAE: {final_val_mae:.4f}")
-        print(f"Final Validation RMSE: {final_val_rmse:.4f}")
-        results.append({
-            "name": exp_config['name'],
-            "validation_loss": final_val_loss,
-            "validation_mae": final_val_mae,
-            "validation_rmse": final_val_rmse
-        })
-    print("\n--- Experiment Results ---")
-    results_df = pd.DataFrame(results, columns=['name', 'validation_loss', 'validation_mae', 'validation_rmse'])
-    results_df = results_df.sort_values(by="validation_loss")
-    print(results_df)
+    news_df = pd.read_csv(config.RAW_NEWS_FILE, parse_dates=["date"])
+    print(f"Loaded {len(news_df)} articles.")
+
+    # (PDF: Independent Research Component)
+    # Initialize analyzer, including advanced FinBERT model
+    analyzer = SentimentAnalyzer(enable_finbert=config.ENABLE_FINBERT)
+    tools = [t for t, loaded in analyzer.tools_loaded.items() if loaded]
+    print(f"Using sentiment tools: {', '.join(tools)}")
+
+    news_with_sentiment = analyzer.analyze_dataframe(
+        news_df, text_column="title", summary_column="summary"
+    )
+
+    daily_sentiment = analyzer.aggregate_multi_tool_sentiment(
+        news_with_sentiment
+    )
+
+    daily_sentiment.to_csv(config.DAILY_SENTIMENT_FILE, index=False)
+    print(
+        f"✓ Saved {len(daily_sentiment)} days of aggregated sentiment to {config.DAILY_SENTIMENT_FILE}"
+    )
+
+
+# --- Pipeline Step 3: Modeling & Evaluation ---
+
+def step_3_train_models():
+    """
+    (PDF: Feature Engineering, Modelling, Evaluation)
+    Trains and evaluates the baseline and enhanced classification models.
+    """
+    print_header("Step 3: Feature Engineering & Modeling")
+    if not check_file_exists(config.DAILY_SENTIMENT_FILE, "analyze-sentiment"):
+        sys.exit(1)
+
+    # 1. Load and Merge Data
+    os.makedirs(config.STOCK_CACHE_DIR, exist_ok=True)
+    print("Loading and merging stock data with sentiment data...")
+    merged_df = load_and_merge_data(
+        stock_ticker=config.TICKER,
+        start_date=config.START_DATE,
+        end_date=config.END_DATE,
+        stock_cache_file=config.STOCK_DATA_FILE,
+        sentiment_file=config.DAILY_SENTIMENT_FILE,
+    )
+    print(f"✓ Created merged dataset with {len(merged_df)} samples.")
+
+    # 2. Feature Engineering
+    print("Engineering features (technical + sentiment)...")
+    engineer = StockFeatureEngineer(
+        prediction_horizon=config.PREDICTION_HORIZON
+    )
+    data = engineer.prepare_modeling_data(
+        merged_df,
+        test_size=config.TEST_SIZE,
+        validation_size=config.VALIDATION_SIZE,
+        scale=True,
+    )
+    print(f"✓ Feature engineering complete.")
+    print(f"  Train/Val/Test split: {len(data['X_train'])}/{len(data['X_val'])}/{len(data['X_test'])}")
+
+    # 3. Train Baseline Model (No Sentiment)
+    # (PDF: Evaluation - Compare against a baseline)
+    print_header("Training Baseline Model (No Sentiment)")
+    sentiment_features = [
+        f for f in data["feature_names"]
+        if any(s in f.lower() for s in config.SENTIMENT_KEYWORDS)
+    ]
+    print(f"Removing {len(sentiment_features)} sentiment-related features...")
+    baseline_features = [
+        f for f in data["feature_names"] if f not in sentiment_features
+    ]
+    baseline_indices = [
+        i for i, f in enumerate(data["feature_names"]) if f in baseline_features
+    ]
+
+    X_train_base = data["X_train"][:, baseline_indices]
+    X_val_base = data["X_val"][:, baseline_indices]
+    X_test_base = data["X_test"][:, baseline_indices]
+
+    baseline_model = StockClassifier(model_type=config.MODEL_TYPE)
+    baseline_model.create_model(handle_imbalance=True, **config.MODEL_PARAMS)
+    baseline_model.train(
+        X_train_base, data["y_train"], X_val_base, data["y_val"]
+    )
+    baseline_metrics = baseline_model.evaluate(
+        X_test_base, data["y_test"], set_name="Baseline Test"
+    )
+
+    # 4. Train Enhanced Model (With Sentiment)
+    print_header("Training Enhanced Model (With Sentiment)")
+    enhanced_model = StockClassifier(model_type=config.MODEL_TYPE)
+    enhanced_model.create_model(handle_imbalance=True, **config.MODEL_PARAMS)
+    enhanced_model.train(
+        data["X_train"], data["y_train"], data["X_val"], data["y_val"]
+    )
+    enhanced_metrics = enhanced_model.evaluate(
+        data["X_test"], data["y_test"], set_name="Enhanced Test"
+    )
+
+    # 5. Evaluation & Comparison
+    print_header("Model Comparison (Sentiment vs. No Sentiment)")
+    comparison_df = pd.DataFrame([
+        {"Model": "Baseline (No Sentiment)", **baseline_metrics},
+        {"Model": "Enhanced (With Sentiment)", **enhanced_metrics},
+    ])
+    metrics_to_show = ['Model', 'accuracy', 'precision', 'recall', 'f1', 'auc']
+    print(comparison_df[metrics_to_show].to_string(index=False))
+
+    print("\n" + "-" * 70)
+    print(" Added Value of Sentiment Data ".center(70, "-"))
+    print("-" * 70)
+    f1_diff = enhanced_metrics["f1"] - baseline_metrics["f1"]
+    auc_diff = enhanced_metrics["auc"] - baseline_metrics["auc"]
+    print(f"F1 Score Improvement:   {f1_diff:+.4f}")
+    print(f"ROC AUC Improvement:  {auc_diff:+.4f}")
+
+    if f1_diff > 0.01:
+        print("\n✓ Conclusion: Sentiment features significantly IMPROVED performance.")
+    else:
+        print("\n⚠️ Conclusion: Sentiment features did not show significant improvement.")
+    
+    # (PDF: Independent Research Component - Feature Importance)
+    print_header("Enhanced Model Feature Importance")
+    enhanced_model.get_feature_importance(data["feature_names"], top_n=20)
+
+
+# --- Main Execution ---
 
 if __name__ == "__main__":
-    main()
+    parser = argparse.ArgumentParser(
+        description="Task C.7: Sentiment-Based Stock Prediction Pipeline"
+    )
+    parser.add_argument(
+        "action",
+        choices=[
+            "collect-news",
+            "analyze-sentiment",
+            "train-models",
+            "run-all",
+        ],
+        help="The pipeline step to run.",
+    )
+    args = parser.parse_args()
+
+    if args.action == "collect-news":
+        api_key = check_api_keys()
+        step_1_collect_news(api_key)
+
+    elif args.action == "analyze-sentiment":
+        step_2_analyze_sentiment()
+
+    elif args.action == "train-models":
+        step_3_train_models()
+
+    elif args.action == "run-all":
+        print_header("Running Full Pipeline")
+        api_key = check_api_keys()
+        step_1_collect_news(api_key)
+        step_2_analyze_sentiment()
+        step_3_train_models()
+
+    print("\n" + "=" * 70)
+    print("PIPELINE FINISHED".center(70, "="))
+    print("=" * 70)

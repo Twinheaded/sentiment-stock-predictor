@@ -34,6 +34,8 @@ from feature_engineering import (
     load_and_merge_data,
 )
 from classification_models import StockClassifier
+from api_keys import FINNHUB_API_KEY
+from api_keys import NEWSAPI_KEY
 
 warnings.filterwarnings("ignore")
 
@@ -177,6 +179,15 @@ def step_3_train_models():
     )
     print(f"✓ Feature engineering complete.")
     print(f"  Train/Val/Test split: {len(data['X_train'])}/{len(data['X_val'])}/{len(data['X_test'])}")
+    
+    if len(data['X_train']) < 10 or len(data['X_test']) < 2:
+        print(f"✗ Error: Not enough data to train and test a model.")
+        print(f"  - Final clean dataset size: {len(data['X_train']) + len(data['X_val']) + len(data['X_test'])} samples")
+        print(f"  - Training samples: {len(data['X_train'])}")
+        print(f"  - Test samples: {len(data['X_test'])}")
+        print("\nThis is likely because the data source provided too few news articles.")
+        print("Try a different stock ticker or a much longer date range.")
+        sys.exit(1)
 
     # 3. Train Baseline Model (No Sentiment)
     # (PDF: Evaluation - Compare against a baseline)

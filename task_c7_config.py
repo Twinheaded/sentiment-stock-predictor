@@ -4,9 +4,9 @@ Configuration file for Task C.7: Sentiment-Based Classification
 import os
 
 # --- General Settings ---
-TICKER = "IBM"
-START_DATE = "2020-01-01"
-END_DATE = "2023-12-31"
+TICKER = "KO"
+START_DATE = "2023-01-01"
+END_DATE = "2024-12-31"
 
 # --- File Paths ---
 STOCK_CACHE_DIR = "stock_data_cache"

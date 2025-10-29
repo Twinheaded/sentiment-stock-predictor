@@ -5,11 +5,11 @@ import matplotlib.pyplot as plt
 from datetime import timedelta
 import pandas_ta as ta
 
-from data_processor import load_and_process_data
-from model_builder import create_dl_model
+from .data_processor import load_and_process_data
+from .model_builder import create_dl_model
 # Updated import:
-from task_3_market_analyzer.visualizer import plot_backtest_and_forecast_ensemble
-import config
+from .visualizer import plot_backtest_and_forecast_ensemble
+from .import config
 
 # Keras callbacks (might be useful here too)
 from tensorflow.keras.callbacks import EarlyStopping, ReduceLROnPlateau

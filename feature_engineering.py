@@ -253,12 +253,23 @@ class StockFeatureEngineer:
         if method == 'standard':
             self.scaler = StandardScaler()
         elif method == 'robust':
-            # RobustScaler is good against outliers (e.g., in Volume or Volatility)
             self.scaler = RobustScaler()
         
+        # Fit on training data (which is guaranteed to exist by our main.py check)
         X_train_scaled = self.scaler.fit_transform(X_train)
-        X_val_scaled = self.scaler.transform(X_val)
-        X_test_scaled = self.scaler.transform(X_test)
+        
+        # --- FIX: Check for empty DataFrames before transforming ---
+        if X_val.shape[0] > 0:
+            X_val_scaled = self.scaler.transform(X_val)
+        else:
+            # Create an empty array with the correct number of features
+            X_val_scaled = np.array([]).reshape(0, X_train.shape[1])
+            
+        if X_test.shape[0] > 0:
+            X_test_scaled = self.scaler.transform(X_test)
+        else:
+            X_test_scaled = np.array([]).reshape(0, X_train.shape[1])
+        # --- END FIX ---
         
         print(f"  ✓ Features scaled.")
         

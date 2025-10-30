@@ -30,7 +30,7 @@ class SentimentDataCollector:
         Initialize the data collector.
         
         Args:
-            ticker: Stock ticker symbol (e.g., 'ANZ.AX')
+            ticker: Stock ticker symbol (e.g., 'IBM')
             cache_dir: Directory to cache collected data
         """
         self.ticker = ticker

@@ -1,12 +1,12 @@
 """
-Configuration file for Task C.7: Sentiment-Based Classification
+Configuration file for Sentiment-Based Classification
 """
 import os
 
 # --- General Settings ---
-TICKER = "KO"
+TICKER = "IBM"
 START_DATE = "2023-01-01"
-END_DATE = "2024-12-31"
+END_DATE = "2023-12-31"
 
 # --- File Paths ---
 STOCK_CACHE_DIR = "stock_data_cache"
@@ -23,13 +23,11 @@ DAILY_SENTIMENT_FILE = os.path.join(
 )
 
 # --- Sentiment Analysis Settings ---
-# (PDF: Independent Research Component)
 # Enable FinBERT, a domain-specific sentiment model.
 # Set to False for faster analysis, True for better accuracy.
 ENABLE_FINBERT = True
 
 # --- Feature Engineering Settings ---
-# (PDF: Feature Engineering & Modelling)
 # Predict if the price will rise (1) or fall (0) N days from now.
 PREDICTION_HORIZON = 1  # 1 = predict next trading day
 
@@ -43,7 +41,6 @@ SENTIMENT_KEYWORDS = [
 ]
 
 # --- Modeling Settings ---
-# (PDF: Feature Engineering & Modelling)
 MODEL_TYPE = "random_forest"  # 'random_forest', 'xgboost', or 'logistic'
 
 MODEL_PARAMS = {

@@ -10,7 +10,6 @@ Supported Tools:
 - TextBlob (Simple rule-based sentiment)
 - FinBERT (Financial domain-specific BERT model)
 
-Task 2: Sentiment Analysis (5 marks)
 """
 
 import pandas as pd

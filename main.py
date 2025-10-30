@@ -1,5 +1,5 @@
 """
-COS30018 - Task C.7: Sentiment-Based Stock Price Movement Prediction
+COS30018: Sentiment-Based Stock Price Movement Prediction
 Main execution pipeline.
 
 This script consolidates the entire workflow as required by the PDF:
@@ -26,7 +26,7 @@ import pandas as pd
 import warnings
 
 # --- Import Project Modules ---
-import task_c7_config as config
+import sentiment_config as config
 from sentiment_data_collector import SentimentDataCollector
 from sentiment_analyzer import SentimentAnalyzer
 from feature_engineering import (
@@ -123,7 +123,6 @@ def step_2_analyze_sentiment():
     news_df = pd.read_csv(config.RAW_NEWS_FILE, parse_dates=["date"])
     print(f"Loaded {len(news_df)} articles.")
 
-    # (PDF: Independent Research Component)
     # Initialize analyzer, including advanced FinBERT model
     analyzer = SentimentAnalyzer(enable_finbert=config.ENABLE_FINBERT)
     tools = [t for t, loaded in analyzer.tools_loaded.items() if loaded]
@@ -190,7 +189,6 @@ def step_3_train_models():
         sys.exit(1)
 
     # 3. Train Baseline Model (No Sentiment)
-    # (PDF: Evaluation - Compare against a baseline)
     print_header("Training Baseline Model (No Sentiment)")
     sentiment_features = [
         f for f in data["feature_names"]
@@ -250,7 +248,6 @@ def step_3_train_models():
     else:
         print("\n⚠️ Conclusion: Sentiment features did not show significant improvement.")
     
-    # (PDF: Independent Research Component - Feature Importance)
     print_header("Enhanced Model Feature Importance")
     enhanced_model.get_feature_importance(data["feature_names"], top_n=20)
 

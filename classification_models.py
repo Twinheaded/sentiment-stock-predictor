@@ -10,7 +10,6 @@ Algorithms:
 - XGBoost
 - (Optional) Neural Network
 
-Task 3: Feature Engineering & Modeling (5 marks)
 """
 
 import numpy as np

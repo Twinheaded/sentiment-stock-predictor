@@ -1,5 +1,5 @@
 """
-Feature Engineering Module (Modified for Task C.7 Pipeline)
+Feature Engineering Module
 
 This module combines sentiment features with technical indicators to create
 a comprehensive feature set for binary classification (price up/down prediction).
@@ -16,8 +16,6 @@ import warnings
 
 warnings.filterwarnings('ignore')
 
-
-# --- NEW FUNCTION: To fetch and cache stock data ---
 def fetch_stock_data(
     ticker: str, start_date: str, end_date: str, cache_file: str
 ) -> pd.DataFrame:
@@ -48,11 +46,9 @@ def fetch_stock_data(
         if df.empty:
             raise ValueError(f"No data returned from yfinance for ticker {ticker}")
         
-        # --- FIX 2: Flatten MultiIndex columns from download ---
         if isinstance(df.columns, pd.MultiIndex):
             print("  Flattening MultiIndex columns from download...")
             df.columns = df.columns.get_level_values(0)
-        # --- END FIX 2 ---
 
         df = df.reset_index()  # Ensure 'Date' is a column
         df.to_csv(cache_file, index=False)
@@ -61,7 +57,6 @@ def fetch_stock_data(
     return df
 
 
-# --- MODIFIED FUNCTION: To use fetch_stock_data ---
 def load_and_merge_data(
     stock_ticker: str,
     start_date: str,
@@ -184,7 +179,6 @@ class StockFeatureEngineer:
         df: pd.DataFrame
     ) -> pd.DataFrame:
         """
-        (PDF: Independent Research Component)
         Create interaction features between sentiment and price indicators.
         """
         print("Creating sentiment interaction features...")

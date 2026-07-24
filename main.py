@@ -34,8 +34,12 @@ from feature_engineering import (
     load_and_merge_data,
 )
 from classification_models import StockClassifier
-from api_keys import FINNHUB_API_KEY
-from api_keys import NEWSAPI_KEY
+
+from dotenv import load_dotenv
+
+# Load credentials from a local .env file if present (see .env.example).
+# No-op when .env is absent, so offline steps need no credentials at all.
+load_dotenv()
 
 warnings.filterwarnings("ignore")
 
@@ -49,25 +53,23 @@ def print_header(title):
 
 
 def check_api_keys():
-    """Checks if the api_keys.py file is configured."""
-    print("Checking for API keys...")
-    try:
-        from api_keys import ALPHA_VANTAGE_API_KEY
+    """Loads the Alpha Vantage API key from the environment.
 
-        if "PASTE" in ALPHA_VANTAGE_API_KEY:
-            print(
-                "✗ Error: API key in api_keys.py is still the default value."
-            )
-            print(
-                "Please edit api_keys.py and add your Alpha Vantage API key."
-            )
-            sys.exit(1)
-        print("✓ API key loaded.")
-        return ALPHA_VANTAGE_API_KEY
-    except ImportError:
-        print("✗ Error: api_keys.py not found.")
-        print("Please create it from api_keys_template.py and add your key.")
+    Reads ALPHA_VANTAGE_API_KEY from the environment (a local .env file is
+    loaded automatically at startup; see .env.example). Exits with a clear,
+    named message if the key is missing, rather than raising a traceback.
+    """
+    print("Checking for API keys...")
+    api_key = os.environ.get("ALPHA_VANTAGE_API_KEY", "").strip()
+    if not api_key:
+        print("✗ Error: ALPHA_VANTAGE_API_KEY is not set.")
+        print(
+            "Set it in your environment, or copy .env.example to .env "
+            "and add your Alpha Vantage API key."
+        )
         sys.exit(1)
+    print("✓ API key loaded.")
+    return api_key
 
 
 def check_file_exists(filepath, instruction):

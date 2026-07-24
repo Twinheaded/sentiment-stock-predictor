@@ -9,6 +9,7 @@ mplfinance
 statsmodels
 pytest
 requests>=2.31.0
+python-dotenv>=1.0.0
 
 # Sentiment Analysis (Task 2)
 vaderSentiment>=3.3.2

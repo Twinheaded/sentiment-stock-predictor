@@ -25,6 +25,15 @@ import sys
 import pandas as pd
 import warnings
 
+# Force UTF-8 stdout/stderr so status glyphs (✓/✗/⚠) print correctly on a
+# default Windows console and when output is piped or redirected (cp1252),
+# without requiring PYTHONUTF8 to be set externally.
+for _stream in (sys.stdout, sys.stderr):
+    try:
+        _stream.reconfigure(encoding="utf-8")
+    except (AttributeError, ValueError):
+        pass
+
 # --- Import Project Modules ---
 import sentiment_config as config
 from sentiment_data_collector import SentimentDataCollector

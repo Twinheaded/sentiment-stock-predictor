@@ -35,14 +35,14 @@ for _stream in (sys.stdout, sys.stderr):
         pass
 
 # --- Import Project Modules ---
-import sentiment_config as config
-from sentiment_data_collector import SentimentDataCollector
-from sentiment_analyzer import SentimentAnalyzer
-from feature_engineering import (
+from src.config import sentiment as config
+from src.sentiment.collector import SentimentDataCollector
+from src.sentiment.analyzer import SentimentAnalyzer
+from src.features.engineering import (
     StockFeatureEngineer,
     load_and_merge_data,
 )
-from classification_models import StockClassifier
+from src.models.classification import StockClassifier
 
 from dotenv import load_dotenv
 

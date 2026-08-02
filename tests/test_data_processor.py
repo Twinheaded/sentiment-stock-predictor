@@ -1,7 +1,8 @@
 import os
 import pandas as pd
-from data_processor import load_and_process_data
-import config
+from src.data.loader import load_and_process_data
+from src.config import regression as config
+from src.config.paths import SEQUENCE_CACHE_DIR
 
 def test_load_and_process_data():
     """
@@ -40,6 +41,8 @@ def test_load_and_process_data():
     assert "Close" in data["scalers"]
 
     # 5. Clean up the created cache file
-    cache_file = f"data_cache/{config.TICKER}_{test_start_date}_{test_end_date}.csv"
+    cache_file = os.path.join(
+        SEQUENCE_CACHE_DIR, f"{config.TICKER}_{test_start_date}_{test_end_date}.csv"
+    )
     if os.path.exists(cache_file):
         os.remove(cache_file)

@@ -13,13 +13,15 @@ import requests
 import pandas as pd
 from typing import List, Dict, Optional
 
+from src.config.paths import NEWS_CACHE_DIR
+
 
 class SentimentDataCollector:
     """
     Collects financial news data from various APIs and preprocesses it.
     """
-    
-    def __init__(self, ticker: str, cache_dir: str = "sentiment_cache"):
+
+    def __init__(self, ticker: str, cache_dir=NEWS_CACHE_DIR):
         """
         Initialize the data collector.
         

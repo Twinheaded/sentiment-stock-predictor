@@ -6,7 +6,7 @@ collector construction and Alpha Vantage timestamp parsing.
 Written as plain pytest: bare ``assert`` statements, no failure-swallowing
 try/except, every test returns ``None``.
 """
-from sentiment_data_collector import SentimentDataCollector
+from src.sentiment.collector import SentimentDataCollector
 
 
 def test_collector_initialization():

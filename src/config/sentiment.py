@@ -3,14 +3,16 @@ Configuration file for Sentiment-Based Classification
 """
 import os
 
+from src.config.paths import NEWS_CACHE_DIR, STOCK_CACHE_DIR
+
 # --- General Settings ---
 TICKER = "IBM"
 START_DATE = "2023-01-01"
 END_DATE = "2023-12-31"
 
 # --- File Paths ---
-STOCK_CACHE_DIR = "stock_data_cache"
-NEWS_CACHE_DIR = "sentiment_cache"
+# STOCK_CACHE_DIR / NEWS_CACHE_DIR are repo-root-anchored (see config.paths),
+# so these resolve identically regardless of the working directory.
 
 STOCK_DATA_FILE = os.path.join(
     STOCK_CACHE_DIR, f"{TICKER}_{START_DATE}_{END_DATE}.csv"

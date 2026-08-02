@@ -5,11 +5,11 @@ from datetime import timedelta
 from tensorflow.keras.callbacks import EarlyStopping, ReduceLROnPlateau
 
 # Your project's modules
-from .data_processor import load_and_process_data
-from .model_builder import create_dl_model
-from .visualizer import plot_backtest_and_forecast
-from .ensemble import run_ensemble_prediction
-from .import config
+from src.data.loader import load_and_process_data
+from src.models.regression import create_dl_model
+from src.evaluation.visualization import plot_backtest_and_forecast
+from src.models.ensemble import run_ensemble_prediction
+from src.config import regression as config
 
 def main():
     parser = argparse.ArgumentParser(description="Stock Prediction and Analysis Tool")

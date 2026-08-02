@@ -7,6 +7,8 @@ from sklearn.preprocessing import MinMaxScaler
 from sklearn.model_selection import train_test_split
 from collections import deque
 
+from src.config.paths import SEQUENCE_CACHE_DIR
+
 def load_and_process_data(
     ticker,
     start_date,
@@ -19,8 +21,8 @@ def load_and_process_data(
     lookup_step=1
 ):
 
-    # Define the folder name for our data cache
-    cache_folder = "data_cache"
+    # Repo-root-anchored, not CWD-relative (see config.paths)
+    cache_folder = SEQUENCE_CACHE_DIR
 
     # Create the folder if it doesn't already exist
     if not os.path.exists(cache_folder):

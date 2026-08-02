@@ -18,10 +18,9 @@ from sklearn.linear_model import LogisticRegression
 from sklearn.ensemble import RandomForestClassifier
 from sklearn.metrics import (
     accuracy_score, precision_score, recall_score, f1_score,
-    confusion_matrix, classification_report, roc_auc_score, roc_curve
+    confusion_matrix, roc_auc_score
 )
-from sklearn.utils import class_weight
-from typing import Dict, Tuple, Optional
+from typing import Dict, Optional
 import warnings
 warnings.filterwarnings('ignore')
 
@@ -300,89 +299,6 @@ class StockClassifier:
             print(f"  {row['feature']:30s}: {row['importance']:.4f}")
         
         return importance_df
-
-
-def compare_models(
-    models: Dict[str, StockClassifier],
-    X_test: np.ndarray,
-    y_test: np.ndarray
-) -> pd.DataFrame:
-    """
-    Compare performance of multiple models.
-    
-    Args:
-        models: Dictionary of {model_name: trained_classifier}
-        X_test: Test features
-        y_test: Test labels
-        
-    Returns:
-        DataFrame with comparison results
-    """
-    print("\n" + "="*70)
-    print("MODEL COMPARISON")
-    print("="*70)
-    
-    results = []
-    
-    for name, model in models.items():
-        print(f"\n{name}:")
-        metrics = model.evaluate(X_test, y_test, set_name="Test")
-        metrics['model'] = name
-        results.append(metrics)
-    
-    # Create comparison dataframe
-    comparison_df = pd.DataFrame([
-        {
-            'Model': r['model'],
-            'Accuracy': r['accuracy'],
-            'Precision': r['precision'],
-            'Recall': r['recall'],
-            'F1 Score': r['f1'],
-            'ROC AUC': r['auc']
-        }
-        for r in results
-    ])
-    
-    print("\n" + "="*70)
-    print("SUMMARY")
-    print("="*70)
-    print(comparison_df.to_string(index=False))
-    
-    # Identify best model
-    best_by_f1 = comparison_df.loc[comparison_df['F1 Score'].idxmax(), 'Model']
-    best_by_auc = comparison_df.loc[comparison_df['ROC AUC'].idxmax(), 'Model']
-    
-    print(f"\n🏆 Best Model by F1 Score: {best_by_f1}")
-    print(f"🏆 Best Model by ROC AUC:  {best_by_auc}")
-    
-    return comparison_df
-
-
-def create_baseline_model(
-    X_train: np.ndarray,
-    y_train: np.ndarray,
-    X_val: np.ndarray,
-    y_val: np.ndarray,
-    X_test: np.ndarray,
-    y_test: np.ndarray
-) -> Tuple[StockClassifier, Dict]:
-    """
-    Create a simple baseline model (Logistic Regression).
-    
-    Returns:
-        Tuple of (trained_model, test_metrics)
-    """
-    print("\n" + "="*70)
-    print("BASELINE MODEL (Logistic Regression)")
-    print("="*70)
-    
-    baseline = StockClassifier(model_type='logistic')
-    baseline.create_model(handle_imbalance=True)
-    baseline.train(X_train, y_train)
-    
-    metrics = baseline.evaluate(X_test, y_test)
-    
-    return baseline, metrics
 
 
 # Example usage

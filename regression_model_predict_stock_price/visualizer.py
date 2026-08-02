@@ -1,50 +1,9 @@
-import pandas as pd
-import mplfinance as mpf
 import matplotlib.pyplot as plt
 import numpy as np
 from datetime import timedelta
+# Imported for its side effect: registers the `.ta` DataFrame accessor
+# used below (df.ta.sma/ema/rsi). Not referenced by name -- do not remove.
 import pandas_ta as ta
-
-def plot_candlestick_chart(df, ticker, n_days=1):
-    """
-    Displays a candlestick chart for the given stock data.
-    """
-    # ... (rest of the function remains the same)
-    ohlc_aggregation = {
-        'Open': 'first',
-        'High': 'max',
-        'Low': 'min',
-        'Close': 'last'
-    }
-    resampled_df = df.resample(f'{n_days}D').agg(ohlc_aggregation)
-    resampled_df.dropna(inplace=True)
-    mpf.plot(
-        resampled_df,
-        type='candle',
-        style='yahoo',
-        title=f'{ticker} Candlestick Chart ({n_days}-Day Period)',
-        ylabel='Price ($)',
-        volume=False
-    )
-
-def plot_price_distribution_boxplot(df, ticker, n_days=21):
-    """
-    Displays a boxplot showing the distribution of the 'Close' price.
-    """
-    # ... (rest of the function remains the same)
-    close_prices = df['Close']
-    num_windows = len(close_prices) // n_days
-    trimmed_prices = close_prices[:num_windows * n_days]
-    reshaped_prices = trimmed_prices.values.reshape(num_windows, n_days)
-    boxplot_df = pd.DataFrame(reshaped_prices)
-    plt.figure(figsize=(16, 8))
-    boxplot_df.T.boxplot()
-    plt.title(f'{ticker} Price Distribution ({n_days}-Day Rolling Window)')
-    plt.xlabel('Window Period')
-    plt.ylabel('Price ($)')
-    plt.xticks(rotation=45)
-    plt.grid(True)
-    plt.show()
 
 def plot_backtest_and_forecast(model, data, config, title_suffix=""):
     """

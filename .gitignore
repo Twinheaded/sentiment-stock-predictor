@@ -39,3 +39,6 @@ Thumbs.db
 .ipynb_checkpoints/
 
 model_results/
+
+# M3a Phase 0 refactor baseline snapshots (throwaway, regenerated on demand)
+.baseline/

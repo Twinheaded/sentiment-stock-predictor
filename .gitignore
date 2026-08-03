@@ -1,44 +1,68 @@
-venv/
-phil_venv/
-.venv/
-env/
+# Patterns without a leading slash match at EVERY depth. That is almost never
+# what we want for project directories: a bare `models/` also matches
+# `src/models/`, so new source files there are silently skipped by `git add`.
+# Anything naming a specific project directory is anchored with a leading `/`.
+
+# --- Virtual environments (repo root only) ---
+/venv/
+/phil_venv/
+/.venv/
+/env/
+
+# --- Secrets -----------------------------------------------------------------
+# Unanchored on purpose: never commit these at ANY depth.
 .env
 .env/
+api_keys.py
+
+# --- Python bytecode ---------------------------------------------------------
+# Unanchored on purpose: correct at every depth.
 __pycache__/
 *.pyc
 
-# API Keys - IMPORTANT: Never commit these!
-api_keys.py
+# --- Data caches -------------------------------------------------------------
+# Large inputs, never committed. Anchored to their real homes so that a stray
+# CSV elsewhere in the tree is NOT silently ignored (a bare `*.csv` would also
+# swallow test fixtures).
+/data/raw/data_cache/
+/data/raw/sentiment_cache/
+/data/raw/stock_data_cache/
+/data/interim/*
+!/data/interim/.gitkeep
+/data/processed/*
+!/data/processed/.gitkeep
 
-# Sentiment data cache
-sentiment_cache/
+# Legacy pre-M3a cache locations, kept so older checkouts stay clean.
+/data_cache/
+/sentiment_cache/
+/stock_data_cache/
 
-# Model checkpoints and outputs
+# --- Model artifacts ---------------------------------------------------------
+/artifacts/models/*
+!/artifacts/models/.gitkeep
+/artifacts/checkpoints/*
+!/artifacts/checkpoints/.gitkeep
+/artifacts/predictions/*
+!/artifacts/predictions/.gitkeep
+/model_results/
+
+# Trained weights are binary and large wherever they land.
 *.h5
 *.keras
-models/
-checkpoints/
 
-# Data files
-*.csv
-*.json
-data_cache/
+# --- Refactor baseline snapshots (throwaway, regenerated on demand) ----------
+/.baseline/
 
-# IDE specific files
+# --- IDE ---------------------------------------------------------------------
 .vscode/
 .idea/
 *.swp
 *.swo
 *~
 
-# OS specific files
+# --- OS ----------------------------------------------------------------------
 .DS_Store
 Thumbs.db
 
-# Jupyter notebooks checkpoints
+# --- Jupyter -----------------------------------------------------------------
 .ipynb_checkpoints/
-
-model_results/
-
-# M3a Phase 0 refactor baseline snapshots (throwaway, regenerated on demand)
-.baseline/

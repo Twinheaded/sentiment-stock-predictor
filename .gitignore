@@ -25,8 +25,19 @@ __pycache__/
 # CSV elsewhere in the tree is NOT silently ignored (a bare `*.csv` would also
 # swallow test fixtures).
 /data/raw/data_cache/
-/data/raw/sentiment_cache/
 /data/raw/stock_data_cache/
+
+# Sentiment cache is split. The derived daily scores are the only artifact the
+# pipeline reads AND the only one that cannot be regenerated (the Alpha Vantage
+# key is revoked, and its free tier serves only recent articles), so they are
+# committed. The raw article dumps are ~1.28 MB of third-party publisher
+# headlines, summaries and URLs across 37 outlets -- never committed.
+#
+# NOTE the trailing `/*`: this is the CONTENTS form, not the directory form.
+# With `/data/raw/sentiment_cache/` git would exclude the directory itself and
+# never descend into it, so the `!` negation below would never be evaluated.
+/data/raw/sentiment_cache/*
+!/data/raw/sentiment_cache/daily_sentiment_*.csv
 /data/interim/*
 !/data/interim/.gitkeep
 /data/processed/*

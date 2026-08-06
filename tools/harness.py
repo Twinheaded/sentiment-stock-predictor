@@ -62,8 +62,14 @@ _HINTS = {
     "N_STEPS": ["configs.regression", "src.config.regression", "config"],
 }
 
-# Regression entry point, newest form first.
-_REG_CLI = [
+# Regression entry point. Consolidation changes the INVOCATION CONTRACT, not
+# just a module path: once the pipeline becomes a subcommand of main.py there
+# is no module for find_spec to follow. So the consolidated form is probed by
+# asking the CLI what verbs it offers (`main.py --help`), and only the legacy
+# forms fall back to find_spec.
+_REG_CLI_SUBCOMMAND = "regression-predict"
+
+_REG_CLI_LEGACY = [
     ("src.models.regression_main", ["-m", "src.models.regression_main", "predict"]),
     ("regression_model_predict_stock_price.regression_main",
      ["-m", "regression_model_predict_stock_price.regression_main", "predict"]),
@@ -137,6 +143,38 @@ def resolve_config(namespace, probe_symbol):
     _RESOLUTION[f"config:{namespace}"] = (
         f"module-fallback:{_RESOLUTION[probe_symbol]}")
     return cfg
+
+
+def select_regression_cli(env):
+    """Return argv for running the regression pipeline, newest form first.
+
+    The consolidated CLI is detected by asking `main.py --help` whether it
+    advertises the subcommand -- argparse lists its choices there, so this
+    needs no knowledge of main.py's internals and runs no pipeline work.
+    Legacy `-m module` forms are probed with find_spec as before.
+
+    Records the winner in resolution.json so a fallback to the old invocation
+    can never silently stand in for a broken consolidated CLI.
+    """
+    try:
+        helped = subprocess.run([PY, "main.py", "--help"], cwd=ROOT,
+                                capture_output=True, timeout=600, env=env)
+        advertised = (helped.stdout + helped.stderr).decode("utf-8", "replace")
+        if _REG_CLI_SUBCOMMAND in advertised:
+            _RESOLUTION["regression_cli"] = f"main.py {_REG_CLI_SUBCOMMAND}"
+            return ["main.py", _REG_CLI_SUBCOMMAND]
+    except (OSError, subprocess.SubprocessError):
+        pass
+
+    for probe, argv in _REG_CLI_LEGACY:
+        try:
+            if importlib.util.find_spec(probe) is not None:
+                _RESOLUTION["regression_cli"] = f"legacy-fallback:-m {probe}"
+                return argv
+        except (ImportError, ModuleNotFoundError, ValueError):
+            continue
+
+    raise RuntimeError("no regression entry point found")
 
 
 def _instrument_read_csv(sink):
@@ -253,17 +291,7 @@ def capture(outdir):
         env["TF_CPP_MIN_LOG_LEVEL"] = "3"
         env["TF_ENABLE_ONEDNN_OPTS"] = "0"
 
-        argv = None
-        for probe, candidate_argv in _REG_CLI:
-            try:
-                if importlib.util.find_spec(probe) is not None:
-                    argv = candidate_argv
-                    _RESOLUTION["regression_cli"] = probe
-                    break
-            except (ImportError, ModuleNotFoundError, ValueError):
-                continue
-        if argv is None:
-            raise RuntimeError("no regression entry point found")
+        argv = select_regression_cli(env)
 
         rproc = subprocess.run([PY] + argv, cwd=ROOT, capture_output=True,
                                env=env, timeout=1800)

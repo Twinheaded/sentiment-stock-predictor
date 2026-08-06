@@ -1,0 +1,114 @@
+# Unified configuration for both pipelines.
+#
+#   common:          values that are semantically shared by BOTH pipelines
+#   classification:  news sentiment -> next-day up/down classification
+#   regression:      LSTM/GRU sequence forecasting (+ SARIMA ensemble)
+#
+# A key must never appear in both `common` and a namespace. The loader raises
+# on collision rather than silently picking one -- a collision means something
+# was mis-modelled.
+#
+# TYPE NOTES (PyYAML implements YAML 1.1):
+#   - Dates MUST be quoted. Bare 2023-12-31 loads as a datetime.date, not str.
+#   - Floats need a decimal point. Bare 1e-3 loads as a *string*; write 0.001.
+#   - SARIMA orders load as lists and are coerced back to tuples by the loader.
+#   - Filesystem paths are NOT stored here. They are derived in the loader from
+#     the merged values, so they stay repo-root-anchored.
+
+common:
+  ticker: IBM
+  end_date: "2023-12-31"
+
+  # NOTE: TEST_SIZE is deliberately NOT promoted here. Both pipelines happen to
+  # use 0.2, but they are unrelated knobs -- one splits engineered daily rows,
+  # the other splits generated sequences. Coincidental equality is not shared
+  # meaning, and promoting it would couple two things that should move freely.
+
+classification:
+  # --- START DATE DIVERGENCE: DELIBERATE, NOT AN OVERSIGHT -------------------
+  # This pipeline is bounded by the sentiment data, which begins 2023-05-17 and
+  # cannot be extended: the Alpha Vantage key is revoked and its free tier only
+  # ever served recent articles, so the window is unrecoverable. `regression`
+  # below uses 2020-01-01 because it needs the longer price history for
+  # sequence generation and has no sentiment dependency.
+  # Converging the two windows is an M5 decision -- it would mean discarding
+  # either the sequence history or the irreplaceable sentiment window.
+  start_date: "2023-01-01"
+
+  # --- Sentiment analysis ---
+  enable_finbert: true
+
+  # --- Feature engineering ---
+  # Predict whether the price rises (1) or falls (0) N trading days ahead.
+  prediction_horizon: 1
+  # Substrings used to strip sentiment features for the no-sentiment baseline.
+  sentiment_keywords:
+    - sentiment
+    - vader
+    - textblob
+    - finbert
+    - news_volume
+
+  # --- Modelling ---
+  model_type: random_forest
+  model_params:
+    n_estimators: 100
+    max_depth: 10
+    min_samples_leaf: 5
+
+  # --- Splits ---
+  test_size: 0.2
+  validation_size: 0.1   # fraction of the training set
+
+regression:
+  # See the divergence note under `classification` above. 2020 gives the
+  # sequence model four years of price history; it has no sentiment dependency.
+  start_date: "2020-01-01"
+
+  # --- Sequence construction ---
+  n_steps: 60        # days per input sequence
+  lookup_step: 5     # days predicted ahead
+  feature_columns:
+    - Open
+    - High
+    - Low
+    - Close
+    - Volume
+    - Return
+    - SMA_10
+    - EMA_20
+    - RSI_14
+
+  # --- Splits ---
+  test_size: 0.2
+  split_by_date: true
+  shuffle: false
+
+  # --- Model architecture ---
+  n_layers: 2
+  layer_size: 128
+  layer_type: GRU    # LSTM | GRU | RNN
+  dropout_rate: 0.2
+
+  # --- Training ---
+  batch_size: 32
+  epochs: 50
+  optimizer: adam
+  learning_rate: 0.001   # NOT 1e-3: YAML 1.1 would load that as a string
+  early_stopping: true
+  patience: 5
+
+  # --- SARIMA ensemble (fitted on DL residuals) ---
+  # Loaded as lists, coerced to tuples by the loader; statsmodels expects
+  # (p, d, q) and (P, D, Q, m).
+  sarima_order: [1, 1, 1]
+  sarima_seasonal_order: [1, 1, 1, 5]
+
+  # --- Experiment sweep ---
+  experiments:
+    - name: LSTM_2_layers_128_units_50_epochs_batch_32
+      layer_type: LSTM
+      n_layers: 2
+      layer_size: 128
+      epochs: 20
+      batch_size: 32

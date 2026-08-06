@@ -4,6 +4,11 @@
 #   classification:  news sentiment -> next-day up/down classification
 #   regression:      LSTM/GRU sequence forecasting (+ SARIMA ensemble)
 #
+# KEY NAMING: keys are lowercase here and are upper-cased by the loader, so
+# `ticker` below is read in code as `config.TICKER`, `learning_rate` as
+# `config.LEARNING_RATE`, and so on. If you grepped for TICKER and landed here,
+# that is the mapping.
+#
 # A key must never appear in both `common` and a namespace. The loader raises
 # on collision rather than silently picking one -- a collision means something
 # was mis-modelled.

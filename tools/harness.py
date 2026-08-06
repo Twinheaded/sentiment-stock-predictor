@@ -108,6 +108,37 @@ def resolve_module(symbol):
     return importlib.import_module(_RESOLUTION[symbol])
 
 
+def resolve_config(namespace, probe_symbol):
+    """Return the config object for `namespace`.
+
+    Prefers the unified loader (``src.config.loader.load_config``). Falls back
+    to the per-namespace Python config module, located via `probe_symbol` --
+    which is how config was shaped before the Phase 3 collapse, and is what
+    lets this harness still measure pre-Phase-3 commits.
+
+    Which path was taken is recorded in resolution.json, so a fallback can
+    never silently stand in for a broken loader.
+
+    A MISSING loader falls back (expected pre-collapse). A loader that exists
+    but raises is allowed to propagate -- that is a real failure, not a reason
+    to quietly use the old path.
+    """
+    try:
+        loader = importlib.import_module("src.config.loader")
+    except (ImportError, ModuleNotFoundError):
+        loader = None
+
+    if loader is not None:
+        cfg = loader.load_config(namespace)
+        _RESOLUTION[f"config:{namespace}"] = f"src.config.loader({namespace})"
+        return cfg
+
+    cfg = resolve_module(probe_symbol)
+    _RESOLUTION[f"config:{namespace}"] = (
+        f"module-fallback:{_RESOLUTION[probe_symbol]}")
+    return cfg
+
+
 def _instrument_read_csv(sink):
     original = pd.read_csv
 
@@ -148,7 +179,7 @@ def capture(outdir):
 
         # -- 2. classification internals -----------------------------------
         t0 = time.perf_counter()
-        cfg = resolve_module("SENTIMENT_KEYWORDS")
+        cfg = resolve_config("classification", "SENTIMENT_KEYWORDS")
         StockFeatureEngineer = resolve("StockFeatureEngineer")
         load_and_merge_data = resolve("load_and_merge_data")
         StockClassifier = resolve("StockClassifier")
@@ -198,7 +229,7 @@ def capture(outdir):
 
         # -- 3. regression sequence pipeline (deterministic core) ----------
         t0 = time.perf_counter()
-        rcfg = resolve_module("N_STEPS")
+        rcfg = resolve_config("regression", "N_STEPS")
         load_and_process_data = resolve("load_and_process_data")
 
         rdata = load_and_process_data(

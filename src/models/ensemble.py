@@ -8,10 +8,12 @@ import pandas_ta as ta
 from src.data.loader import load_and_process_data
 from src.models.regression import create_dl_model
 from src.evaluation.visualization import plot_backtest_and_forecast_ensemble
-from src.config import regression as config
+from src.config.loader import load_config
 
 # Keras callbacks (might be useful here too)
 from tensorflow.keras.callbacks import EarlyStopping, ReduceLROnPlateau
+
+config = load_config("regression")
 
 
 def run_ensemble_prediction():

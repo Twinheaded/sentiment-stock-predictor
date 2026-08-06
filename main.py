@@ -35,7 +35,7 @@ for _stream in (sys.stdout, sys.stderr):
         pass
 
 # --- Import Project Modules ---
-from src.config import sentiment as config
+from src.config.loader import load_config
 from src.sentiment.collector import SentimentDataCollector
 from src.sentiment.analyzer import SentimentAnalyzer
 from src.features.engineering import (
@@ -49,6 +49,8 @@ from dotenv import load_dotenv
 # Load credentials from a local .env file if present (see .env.example).
 # No-op when .env is absent, so offline steps need no credentials at all.
 load_dotenv()
+
+config = load_config("classification")
 
 warnings.filterwarnings("ignore")
 

@@ -9,7 +9,9 @@ from src.data.loader import load_and_process_data
 from src.models.regression import create_dl_model
 from src.evaluation.visualization import plot_backtest_and_forecast
 from src.models.ensemble import run_ensemble_prediction
-from src.config import regression as config
+from src.config.loader import load_config
+
+config = load_config("regression")
 
 def main():
     parser = argparse.ArgumentParser(description="Stock Prediction and Analysis Tool")

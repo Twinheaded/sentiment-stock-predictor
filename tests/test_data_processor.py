@@ -1,8 +1,10 @@
 import os
 import pandas as pd
 from src.data.loader import load_and_process_data
-from src.config import regression as config
+from src.config.loader import load_config
 from src.config.paths import SEQUENCE_CACHE_DIR
+
+config = load_config("regression")
 
 def test_load_and_process_data():
     """

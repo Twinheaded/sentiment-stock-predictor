@@ -12,9 +12,6 @@ import numpy as np
 from sklearn.preprocessing import StandardScaler, RobustScaler
 from sklearn.model_selection import train_test_split
 from typing import Tuple, List, Optional, Dict
-import warnings
-
-warnings.filterwarnings('ignore')
 
 def fetch_stock_data(
     ticker: str, start_date: str, end_date: str, cache_file: str

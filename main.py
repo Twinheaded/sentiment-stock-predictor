@@ -23,7 +23,6 @@ import argparse
 import os
 import sys
 import pandas as pd
-import warnings
 
 # Force UTF-8 stdout/stderr so status glyphs (✓/✗/⚠) print correctly on a
 # default Windows console and when output is piped or redirected (cp1252),
@@ -52,7 +51,11 @@ load_dotenv()
 
 config = load_config("classification")
 
-warnings.filterwarnings("ignore")
+# Warnings are deliberately NOT suppressed. A process-wide
+# warnings.filterwarnings("ignore") used to sit here (and in three modules),
+# which is what hid the pandas 3.0 fillna deprecations until a test finally
+# caught them. If output noise becomes a problem, scope a filter to the
+# specific category and module -- never blanket-ignore again.
 
 # --- Helper Functions ---
 

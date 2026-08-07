@@ -21,8 +21,6 @@ from sklearn.metrics import (
     confusion_matrix, roc_auc_score
 )
 from typing import Dict, Optional
-import warnings
-warnings.filterwarnings('ignore')
 
 try:
     import xgboost as xgb

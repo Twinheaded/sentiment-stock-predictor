@@ -45,7 +45,7 @@ for _p in (ROOT, ROOT / "regression_model_predict_stock_price"):
 # Modules never worth walking into: entry points and heavy DL imports.
 _WALK_EXCLUDE_NAMES = {"main", "regression_main", "ensemble", "harness", "conftest"}
 _WALK_EXCLUDE_PARTS = {
-    "phil_venv", "venv", ".baseline", ".git", "tools", "tests",
+    "phil_venv", "venv", ".venv", ".baseline", ".git", "tools", "tests",
     "__pycache__", "notebooks", "docs",
 }
 

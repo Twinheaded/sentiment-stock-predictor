@@ -1,0 +1,454 @@
+# PROJECT_CONTEXT — Sentiment Stock Predictor
+
+What this project does, how it works today, and what stands between it and "shipped".
+Written by the M0 refresh audit (PHI-166, 8 Nov 2026) against `main` at `2b3f24d`.
+It builds on the July audit (`docs/audit/AUDIT_2026-07-25.md`, findings AUD-001 to AUD-022)
+and the M3a records (PHI-76). Refresh this file when a milestone closes.
+
+Everything here was observed on this laptop on 8 Nov 2026 unless marked *estimate*.
+File references are `path:line` at `2b3f24d`.
+
+---
+
+## 1. Purpose
+
+A COS30018 coursework repo being rebuilt into an honest, reproducible portfolio project.
+It holds two independent pipelines behind one CLI:
+
+1. **Classification (the headline).** Does daily news sentiment help predict whether IBM
+   closes up or down the next trading day? A *baseline* random forest trained without
+   sentiment features is compared with an *enhanced* one trained with them.
+2. **Regression.** A GRU/LSTM sequence model forecasts IBM's next 5 closing prices from
+   60-day windows, optionally corrected by a SARIMA model fitted to its residuals.
+   It uses no sentiment data.
+
+**Definition of shipped** (project description, proposed 6 Nov):
+1. A fresh clone runs end to end with one documented command.
+2. No leakage: scalers fit on training data only, a real validation split, and the test
+   set untouched until final evaluation.
+3. Enough test data for results to mean something, with the sample size reported.
+4. The README reports real, reproducible results.
+5. Every claim the CV and portfolio site make about the project is true.
+
+Status against that definition today: **none of the five holds yet** (see §5, §7 and §11).
+
+---
+
+## 2. How to run
+
+All commands run from the repo root in PowerShell or Git Bash.
+
+```bash
+py -3.12 -m venv .venv
+./.venv/Scripts/python --version          # must print 3.12.10
+./.venv/Scripts/python -m pip install --upgrade pip setuptools wheel
+./.venv/Scripts/python -m pip install -r requirements.txt
+```
+
+```bash
+./.venv/Scripts/python -m pytest          # 7 tests; one needs internet (yfinance)
+./.venv/Scripts/python main.py --help
+```
+
+| Verb | What it does | Needs |
+|---|---|---|
+| `collect-news` | Alpha Vantage news → `raw_news_*.csv` | `ALPHA_VANTAGE_API_KEY` (key revoked, so this exits 1) |
+| `analyze-sentiment` | VADER + TextBlob + FinBERT scores → `daily_sentiment_*.csv` | the raw news CSV (gitignored, on this laptop only) and FinBERT (HF cache or download) |
+| `train-models` | merge prices + daily sentiment, train baseline vs enhanced RF, print metrics | committed daily sentiment CSV; price cache or internet |
+| `run-all` | the three steps above | API key |
+| `regression-predict` | train GRU, plot backtest + 5-day forecast | price cache or internet |
+| `regression-test` | run the `experiments` sweep (one entry) | same |
+| `regression-ensemble` | GRU + SARIMA on residuals, plot | same |
+
+Headless runs: set `MPLBACKEND=Agg` (plots call `plt.show()` and are never saved).
+`PYTHONUTF8=1` is no longer needed; `main.py:30-34` forces UTF-8 output.
+
+**Caution.** `analyze-sentiment` overwrites `data/raw/sentiment_cache/daily_sentiment_IBM_2023-01-01_2023-12-31.csv`,
+which is a **tracked** file. Running the documented pipeline therefore dirties `git status`.
+This audit ran that verb in a throwaway copy of the repo for that reason.
+
+---
+
+## 3. Architecture and data flow
+
+```
+configs/config.yaml ──► src/config/loader.py (load_config("classification"|"regression"))
+                        src/config/paths.py  (repo-root-anchored data paths)
+
+CLASSIFICATION
+ Alpha Vantage API ──► src/sentiment/collector.py ──► data/raw/sentiment_cache/raw_news_*.csv   (gitignored)
+                                                       │
+ FinBERT/VADER/TextBlob ◄── src/sentiment/analyzer.py ◄┘
+                            └──► daily_sentiment_*.csv (tracked; 4 files)
+ yfinance or price cache ──► src/features/engineering.py: load_and_merge_data (inner join on date)
+                            └──► StockFeatureEngineer.prepare_modeling_data
+                                 target → indicators → interactions → lags → dropna
+                                 → chronological 76/9/15 split → RobustScaler fit on train only
+                            └──► src/models/classification.py: StockClassifier (RF default)
+                            └──► main.py: baseline (18 features) vs enhanced (35) → stdout
+
+REGRESSION
+ yfinance or data/raw/data_cache ──► src/data/loader.py: load_and_process_data
+                                     indicators → MinMax scale on FULL series (leak) → sequences → 80/20 split
+                                 ──► src/models/regression.py: create_dl_model (Keras Sequential)
+                                 ──► main.py handlers: fit with validation_data = TEST set (leak)
+                                 ──► src/models/ensemble.py: SARIMA on train residuals
+                                 ──► src/evaluation/visualization.py: plt.show() only
+```
+
+- One CLI, seven verbs: `main.py:415-463`. TensorFlow is imported lazily inside the
+  regression handlers, so the classification verbs don't load it.
+- One config file with three sections (`common`, `classification`, `regression`).
+  The two start dates differ on purpose (`configs/config.yaml:33-41`): classification is
+  bounded by the sentiment window, regression wants four years of prices.
+- Data layout: `data/raw/` (caches), `data/interim/` and `data/processed/` (empty).
+  Only the four `daily_sentiment_*.csv` files are tracked (`.gitignore:39-40`).
+  Price caches are gitignored (`.gitignore:27-28`).
+- The ensemble sentiment is the mean of **four** scorers: VADER, TextBlob, FinBERT and
+  Alpha Vantage's own score (`src/sentiment/analyzer.py:342-354`).
+- Test and tool code: `tests/` (7 tests), `tools/harness.py` (M3a behaviour snapshot
+  and compare), `tools/analyse_sentiment_change.py` (produced `docs/analysis/finbert-vs-ensemble.md`).
+- Snapshots: `.baseline/` (gitignored). M3a's Phase 0 is `run1`/`run2`, its close-out is
+  `p5`. This audit added `phi166` (8 Nov 2026, `.venv`).
+
+---
+
+## 4. Environment
+
+| Item | Value |
+|---|---|
+| Python | 3.12.10 (`py -3.12`), project-local `.venv`. Stays on 3.12 until shipped (decision 8 Nov; revisit PHI-169). |
+| Dependencies | `requirements.txt`, 101 lines, all `==`. Key pins: numpy 2.2.6, pandas 3.0.5, scikit-learn 1.9.0, tensorflow 2.21.0, keras 3.15.0, torch 2.13.0 (CPU build from PyPI), transformers 5.14.1. |
+| `.venv` rebuild (8 Nov) | 577 s to install. 2.9 GB apparent size (3.0 GB on disk), 64,438 files. `pip freeze` vs `requirements.txt`: empty diff. |
+| GPU | None used. torch is `2.13.0+cpu`. TensorFlow prints "GPU support is not available on native Windows for TensorFlow >= 2.11". |
+| FinBERT | `ProsusAI/finbert` in the Hugging Face cache (`~/.cache/huggingface/hub`, 836 MB). Runs fine with `HF_HUB_OFFLINE=1`. |
+| Credentials | Only `ALPHA_VANTAGE_API_KEY`, read from the environment or `.env` (`main.py:46-50,77`). `.env.example` has placeholders. The key is revoked (PHI-73). |
+| Repo | `Twinheaded/sentiment-stock-predictor`, **private** (`gh repo view --json visibility` → `PRIVATE`). |
+| Machine | 20 logical CPUs, RTX 4050 6 GB (unused). No runs Fridays 14:23–15:05 AEDT (tennis runner). |
+
+---
+
+## 5. Test and pipeline status (8 Nov 2026)
+
+Every command ran once on `.venv` with `MPLBACKEND=Agg PYTHONUTF8=1`.
+`git status --porcelain` was empty after each run.
+
+| Run | Exit | Duration | Result |
+|---|---|---|---|
+| `pytest` | 0 | 18.3 s (pytest 16.40 s) | `7 passed, 1 warning` (pandas_ta `Pandas4Warning`) |
+| `train-models` | 0 | 6.7 s | numbers below; identical to the July audit |
+| `collect-news` | 1 | 6.1 s | expected: "ALPHA_VANTAGE_API_KEY is not set", nothing written |
+| `run-all` | 1 | 6.1 s | same stop at the key check |
+| `analyze-sentiment` (throwaway copy, offline) | 0 | 32.1 s | 618 articles → 181 days. Matches the committed CSV: VADER, TextBlob and vendor columns exact; FinBERT columns within 4.4e-7 |
+| `run-all` (throwaway copy, placeholder key, cached API response) | 0 | 31.9 s | full pipeline offline; every metric and importance identical to `train-models` |
+| `regression-predict` | 0 | 26.7 s | early stop at epoch 13/50; Keras `input_shape` warning; plot not shown (Agg) |
+| `regression-test` | 0 | 20.1 s | one experiment; "validation" (= test set) loss 0.0049, MAE 0.0563, RMSE 0.0698, in MinMax-scaled units |
+| `regression-ensemble` | 0 | 27.0 s | stop at epoch 17/50; SARIMA(1,1,1)x(1,1,1,5) seasonal terms insignificant (p 0.50–0.97) |
+| `tools/harness.py capture .baseline/phi166` | 0 | 54.1 s | captured |
+| `train-models` in a clean `git archive HEAD` export | 0 | 7.2 s | **differs**: downloads live prices; baseline AUC 0.2917 instead of 0.3000 (see NEW-02) |
+
+**Classification result (IBM, cached data):**
+
+```
+stock 250 rows ∩ sentiment 181 rows = 151 merged → 118 clean → 86 train / 9 val / 23 test
+Baseline (18 features):  Acc 0.4348  Prec 0.6667  Rec 0.2667  F1 0.3810  AUC 0.3000  (TN 6 FP 2 FN 11 TP 4)
+Enhanced (35 features):  Acc 0.4348  Prec 0.5833  Rec 0.4667  F1 0.5185  AUC 0.4333  (TN 3 FP 5 FN 8 TP 7)
+Printed verdict: "F1 +0.1376 … significantly IMPROVED" (hard-coded threshold, no test)
+Top importances: sentiment_agreement 0.0773, sentiment_score_std 0.0542, ensemble_sentiment_lag_3 0.0531,
+                 Volatility_10 0.0516, ensemble_sentiment_std 0.0466, Price_SMA_Ratio 0.0455
+```
+
+Both AUCs are below 0.5. On 23 test samples none of these differences is meaningful.
+
+**Harness comparison against the M3a baseline:**
+
+- `compare .baseline/p5 .baseline/phi166` (M3a close-out → today): **27 identical**,
+  including `clf_metrics.json`, all predictions, splits, importances and the byte-for-byte
+  `train-models` stdout. 2 differ: `clf_baseline_proba.npy` (max |Δ| 2.220e-16) and
+  `clf_enhanced_proba.npy` (1.110e-16), both inside M3a's ≤1e-15 band. 2 are noisy by
+  design (`timings.json`, regression stdout).
+- `compare .baseline/run1 .baseline/phi166` (M3a Phase 0 → today): 24 identical, the same
+  picture M3a closed on (path lines, CSV read paths and `resolution.json` differ by design).
+
+**Verdict:** the rebuilt `.venv` reproduces M3a exactly. Nothing has drifted since August.
+
+---
+
+## 6. July audit findings: status
+
+Fixed = the defect is gone. Open = still present. Obsolete = the code it lived in no longer exists.
+
+| ID | Sev | Status | Evidence (8 Nov 2026) |
+|---|---|---|---|
+| AUD-001 plaintext API keys | High | **Fixed** | `api_keys.py` absent; `git log --all -- api_keys.py` empty (never committed); key read from env at `main.py:77`; provider revocation confirmed by Phil on PHI-73 (2 Aug) |
+| AUD-002 fabricated README results | High | **Open** | `README.md:486-500` still shows Acc 0.5234/0.5678; `:530-531` MAE ~$2.34, RMSE ~$3.67; today's run: Acc 0.4348 both |
+| AUD-003 Windows Unicode crash | High | **Fixed** | `main.py:30-34` reconfigures stdout/stderr; `test_entrypoint_survives_piped_output` passed with `PYTHONUTF8` removed |
+| AUD-004 regression leakage | High | **Open** | scaler fit on the full series `src/data/loader.py:68-72`; test set as validation `main.py:331`, `main.py:383`, `src/models/ensemble.py:66` |
+| AUD-005 pytest collection error | High | **Fixed** | `pytest` → 7 collected, 7 passed |
+| AUD-006 toothless sentiment tests | Med | **Fixed** | `tests/test_sentiment_collector.py:13-23` bare asserts; no `PytestReturnNotNoneWarning` in today's run |
+| AUD-007 pandas 3 `fillna` no-ops | Med | **Obsolete** | host functions deleted in M3a (`2442804`); `grep fillna` over `src/ main.py tools/ tests/` → one comment only (`main.py:56`) |
+| AUD-008 README regression invocation | Med | **Open** (docs) | `README.md:315-317` still says `python regression_main.py predict`. The code side is obsolete: regression now runs as `main.py regression-*` |
+| AUD-009 dead code | Med | **Fixed** | grep for all 10 deleted symbols and the Finnhub/NewsAPI clients → no matches |
+| AUD-010 two divergent configs | Med | **Fixed** | one `configs/config.yaml` + loader; date split documented as deliberate at `configs/config.yaml:33-41` |
+| AUD-011 unpinned deps, dead `venv/` | Med | **Fixed** | 101/101 lines pinned `==`; freeze diff empty; no `venv/` or `phil_venv/` on disk |
+| AUD-012 missing key template | Med | **Fixed** | replaced by `.env.example`; `main.py:79-83` points to it |
+| AUD-013 unused key imports | Med | **Fixed** | `grep "FINNHUB\|NEWSAPI" main.py` → none |
+| AUD-014 `cm.ravel()` assumes 2×2 | Low | **Open** | `src/models/classification.py:238-239`; probe with single-class truth and predictions → `ValueError: not enough values to unpack (expected 4, got 1)` |
+| AUD-015 XGBoost early stopping not set | Low | **Open** | `src/models/classification.py:161-167` passes `eval_set` but no `early_stopping_rounds` anywhere (path unused by config) |
+| AUD-016 RF params splatted into every model | Low | **Open** | `main.py:226,237`; probe `model_type="logistic"` → `TypeError: LogisticRegression.__init__() got an unexpected keyword argument 'n_estimators'` |
+| AUD-017 forecast dates on weekends | Low | **Open** | `src/evaluation/visualization.py:52,126` use `timedelta(days=x)` |
+| AUD-018 blanket warning suppression | Low | **Fixed** | no `filterwarnings` call left; explanation at `main.py:54-58` |
+| AUD-019 "significantly IMPROVED" | Low | **Open** | `main.py:262-263`; printed again today on 23 samples |
+| AUD-020 duplicate price cache | Low | **Fixed** | `find` → one `IBM_2020-01-01_2023-12-31.csv`, under `data/raw/data_cache/` |
+| AUD-021 Alpha Vantage truncation | Med | **Open** | daily rows/coverage: IBM-2023 181 (2023-05-17→12-31), IBM-2024 248, KO-"2018–2023" 83 (2023-10-09→12-31), KO-2023–2024 155 (2024-07-23→12-31) |
+| AUD-022 Keras `input_shape` | Low | **Open** | `src/models/regression.py:34,36,38`; warning printed by all three regression verbs today |
+
+Totals: **11 fixed, 1 obsolete, 10 open** (AUD-002, 004, 008, 014, 015, 016, 017, 019, 021, 022).
+
+### New findings from this refresh
+
+| ID | Sev | Finding | Evidence |
+|---|---|---|---|
+| NEW-01 | Med | **The last row gets a made-up label.** Its next close is NaN, `NaN > 0` is False, so it's labelled "down" and kept. It is the last of the 23 test samples. | `src/features/engineering.py:116-121`; probe: 2023-12-29, `future_close` NaN, `target` 0; `y_test[-1] = 0` |
+| NEW-02 | High | **A fresh clone can't reproduce the numbers.** Price caches are gitignored, so a clone downloads from yfinance, which now returns dividend-adjusted prices ~2.5% lower than the 2025 cache (volume identical). Baseline AUC becomes 0.2917 instead of 0.3000. | `.gitignore:27-28`; clean-export run; max relative price difference 0.0253. Breaks shipped #1 and M3a's "clone and run to identical numbers" |
+| NEW-03 | Low | The inner join skips days. Indicators and lags are computed over joined rows, not trading days, and 6 of 150 "next-day" targets span 2 trading days. 30 of 181 sentiment days (weekends/holidays) are dropped, not rolled forward. | `src/features/engineering.py:79-85,140-145`; gap counts {1: 144, 2: 6} |
+| NEW-04 | Med | No run is logged and no plot is saved. Metrics go to stdout only; plots call `plt.show()` with no `savefig`. There is nothing on disk for the README to cite. | `src/evaluation/visualization.py:77,172`; no writes under `artifacts/` |
+| NEW-05 | Med | Regression reports only MinMax-scaled metrics, and `regression-test` labels test-set metrics as "validation". No dollar-scale test metric exists. | `main.py:388-393` |
+| NEW-06 | Low | TensorFlow training is unseeded. Early stopping landed on epoch 13 today (July: 17; M3a: 20 vs 10). | today's logs |
+| NEW-07 | Low | `analyze-sentiment` overwrites a tracked file, so following the docs dirties the repo. | `src/config/loader.py:84-85` + `.gitignore:40` |
+| NEW-08 | Low | `relevance_score` is collected and never used; 57.6% of IBM-2023 articles score below 0.10 relevance. | `src/sentiment/collector.py:139`; `docs/analysis/finbert-vs-ensemble.md` |
+| NEW-09 | Low | `test_data_processor` needs live internet (yfinance), so the suite fails offline. | `tests/test_data_processor.py:18-25` |
+| NEW-10 | Info | The repo is private, but the CV calls it a "public portfolio project". | `gh repo view` → `PRIVATE` |
+| NEW-11 | Info | Global rules not yet applied here: no run log (git SHA, data hash, seed), no `set_seed()`, no `data/README.md`, no `DECISIONS_LOG.md`. | file listing |
+
+---
+
+## 7. Claims register
+
+Sources: CV `philsanjaya-dev/public/resume.pdf` (6 Nov 2026) and case study
+`philsanjaya-dev/src/content/projects/market-sentiment.md` (6 Nov 2026).
+**Supported** = this repo shows it today. **Not yet** = planned but not done.
+**Contradicted** = this repo shows something different.
+
+### CV
+
+| # | Claim | Status | Evidence |
+|---|---|---|---|
+| C1 | "Coursework rebuilt into a public portfolio project" | **Contradicted** | repo is private (NEW-10). Becomes true when Phil makes it public. |
+| C2 | Stack: Python, TensorFlow/Keras, FinBERT, scikit-learn, pytest, GitHub | Supported | `requirements.txt`; all verbs ran |
+| C3 | Audit found plaintext credentials, fabricated README results, leakage (scaler fitted before split), ~23 test samples from free-tier truncation | Supported | AUD-001, 002, 004, 021 in `docs/audit/AUDIT_2026-07-25.md`; 23 test samples today |
+| C4 | "removed ~40% dead code" | **Contradicted** (overstated) | M3a dead-code commit `2442804` removed 611 of 2,809 source `.py` lines (22%). Net source shrink to HEAD is 19% (2,809 → 2,279). Gross `.py` deletions since `4cc5f9b` are 1,008 lines (36%), but that includes config files rewritten as YAML, which isn't dead code. |
+| C5 | src/ layout, one YAML config, one CLI | Supported | `src/`, `configs/config.yaml`, `main.py:415-463` |
+| C6 | "repaired the test suite" | Supported | 7 passed (was 0 collected) |
+| C7 | "proved every deterministic artifact bit-identical before and after refactoring" | Supported | PHI-76 close-out; reconfirmed today: 27 identical vs `p5` |
+| C8 | "adding sentiment features lifted classification F1 from 0.22 to 0.57 on 35 features" | **Contradicted** | this repo gives F1 0.3810 → 0.5185 (35 features is right). 0.22 → 0.57 comes from the submitted 2025 report's run, which today's code and data don't reproduce. NEW-01 also affects one test label. |
+| C9 | "leakage fix and migration to the FNSPID dataset in progress" | **Not yet** | PHI-77 and PHI-78 are Backlog; no leakage-fix or FNSPID code exists |
+| C10 | Summary: ML pipelines "built and audited … with a focus on reproducibility and honest evaluation" | **Not yet** (for this project) | the audit is real, but the README still carries fabricated results and a clone doesn't reproduce (AUD-002, NEW-02) |
+
+### Case study
+
+| # | Claim | Status | Evidence |
+|---|---|---|---|
+| S1 | F1 baseline → enhanced 0.2222 → 0.5714 | **Contradicted** | today: 0.3810 → 0.5185 |
+| S2 | Direction accuracy 39.1% → 47.8% | **Contradicted** | today: 43.5% → 43.5% |
+| S3 | ROC AUC 0.3917 for both, change +0.000 | **Contradicted** | today: 0.3000 → 0.4333 (+0.1333) |
+| S4 | 35 vs 18 features, 17 sentiment features removed | Supported | `train-models` log: "Removing 17 sentiment-related features"; `.baseline/phi166/clf_feature_names.json` |
+| S5 | 35 = OHLCV + 11 sentiment aggregates + 7 technical + 9 lags + 3 interactions | Supported | `clf_feature_names.json` |
+| S6 | 667 days of sentiment scored (181+248+83+155) | Supported | row counts of the 4 committed CSVs. Note KO's two files cover only ~8 months in total. |
+| S7 | 86 train / 23 test | Supported | today's split 86/9/23 |
+| S8 | Enhanced confusion matrix TN 3, FP 5, FN 7, TP 8 | **Contradicted** | today: TN 3, FP 5, FN 8, TP 7 |
+| S9 | Sentiment holds five of the top six importance slots, behind only Price_SMA_Ratio | **Contradicted** | today: sentiment holds 4 of the top 6; `sentiment_agreement` is first and Price_SMA_Ratio sixth |
+| S10 | Each article scored by VADER, TextBlob and FinBERT plus the feed's own score, averaged per day with a disagreement spread | Supported | `src/sentiment/analyzer.py:342-354` |
+| S11 | Finnhub and NewsAPI clients written but never wired | Supported historically; **now outdated** | they were deleted in M3a (`2442804`); the repo no longer contains them |
+| S12 | Fetches cached to CSV so re-runs skip the network | Supported | `src/sentiment/collector.py:62-69`; `run-all` ran offline today from the cached response |
+| S13 | Two pipelines deliberately separated; regression split into its own package; three scripts collapsed into one CLI; 630 added / 1,330 deleted | Supported historically (`6b9e912`: 630+/1,330−); **now outdated** | M3a merged both back behind one `main.py` (`af20cd8`); `regression_model_predict_stock_price/` no longer exists |
+| S14 | Logistic, random forest and XGBoost behind one class with predict/predict_proba | Supported, with caveats | `src/models/classification.py`; logistic crashes with the configured params (AUD-016); XGBoost early stopping not implemented (AUD-015) |
+| S15 | Classification splits chronological, scaler fit on training only | Supported | `src/features/engineering.py:250,315-317` |
+| S16 | Default two GRU layers of 128, 60-day windows, 5-day forecast | Supported | `configs/config.yaml` regression section |
+| S17 | SARIMA fitted on training residuals, added back onto the forecast | Supported | `src/models/ensemble.py:73-99`; `src/evaluation/visualization.py:79` onward |
+| S18 | Regression early stopping monitored the test set (disclosed) | Supported | `main.py:331` (AUD-004) |
+| S19 | "sklearn-style interface" actually trains with `train()` | Supported | `src/models/classification.py:126` |
+| S20 | "Fewer API calls after refactor": pending | Not yet | no evidence in repo or history; the card is correctly shown as pending |
+
+**Pattern:** every number that came from the 2025 report contradicts what this code produces
+today. Every structural claim holds. The CV's F1 line (C8) and the "public" label (C1)
+are the two that a reader could check and find false.
+
+---
+
+## 8. Remaining plan, re-checked against the code
+
+### M3b — FinBERT-only sentiment (PHI-83)
+
+- **Still right:** VADER and TextBlob are still in the path; dropping them is still the plan.
+  The evidence for it already exists in `docs/analysis/finbert-vs-ensemble.md`.
+- **Changed:** Phil's 7 Aug decision (remove `ensemble_sentiment_std` entirely; the mean
+  becomes `sentiment_score` from FinBERT) supersedes the issue's "keep the names or redefine
+  std" options. The issue still says three scorers and cites AUD-020; there are four
+  scorers, and AUD-020 is the duplicate cache. Its verify commands still use `phil_venv`.
+- **Missing:**
+  - **Name collision.** `sentiment_score_mean/std/count` already exist as the Alpha Vantage
+    columns, and they are 3 of the 11 sentiment features. A new FinBERT `sentiment_score`
+    needs an explicit decision about the vendor columns: drop them, or rename one side.
+  - Consumers to change together: `src/features/engineering.py:184-193` (interactions,
+    including `sentiment_agreement`, today's top feature), `:290-292` (lag list),
+    `sentiment_keywords` in `configs/config.yaml`, and the harness artifacts.
+  - Re-scoring needs the gitignored raw news, which exists only on this laptop. M3b
+    doesn't need to re-score, though: `finbert_score_mean` is already in the committed CSVs.
+  - **Value question:** on the current data, any before/after comparison rests on 23 test
+    samples. If M5 replaces the data, M3b's characterisation on the old data buys little.
+
+### M4 — leakage fix (PHI-77)
+
+- **Still right:** both leaks exist exactly as described (AUD-004), and AUD-022 still fires.
+- **Changed:** file and line references are stale (`data_processor.py` → `src/data/loader.py`,
+  `regression_main.py` → `main.py` handlers). Verify commands use `phil_venv` and
+  `-m regression_model_predict_stock_price…`, which no longer exist. The "shared M3
+  `evaluation/` splitter" was never built: `src/evaluation/` holds only plotting.
+- **Missing:** a seed policy for TensorFlow (NEW-06), dollar-scale test metrics (NEW-05),
+  persisted run logs and saved plots (NEW-04), and the classification correctness bugs
+  (NEW-01, AUD-014, AUD-016, AUD-019) that shipped #2 and #4 also depend on.
+
+### M5 — FNSPID migration (PHI-78)
+
+- **Still right:** AUD-021 is the root cause of the 23-sample test set; more data is the
+  only fix.
+- **Changed:**
+  - **Licence:** the issue says CC BY-SA 4.0. The dataset card and the GitHub `LICENSE`
+    say **CC BY-NC 4.0** (non-commercial). A README note dated 24 Jul 2025 says commercial
+    and research rights are "released". Plan on CC BY-NC (the stricter reading) and cite it.
+  - **"IBM is present"** isn't confirmed by any official page. Unverified until the slice runs.
+  - **Slicing:** there are no per-ticker files. News ships as one 23.2 GB CSV (plus a
+    5.73 GB second CSV), so taking an IBM slice means downloading or streaming the whole
+    file once. The issue's own rule says "stop and report" in that case. That decision
+    is needed up front (see §9).
+- **Missing:** use FNSPID's price file instead of yfinance (NEW-02 shows yfinance isn't
+  reproducible); unify the two date windows (config comment says this is an M5 decision);
+  write `data/README.md`; record the source file hash in the run log.
+
+### M6 — honest README (PHI-79)
+
+- **Still right:** the README is fabricated and describes the pre-M3a layout throughout.
+  "Rewrite from scratch" is correct.
+- **Changed:** the invocation to document is now `python main.py regression-*`, not the
+  `-m …regression_main` form the issue names.
+- **Missing:** shipped #5 needs the CV and case study updated (philsanjaya-dev repo), and
+  the repo made public. A one-command reproduction path and a clean-clone test aren't
+  scoped anywhere.
+
+---
+
+## 9. Sizing
+
+### FNSPID (from official documentation only; nothing downloaded)
+
+Sources: Hugging Face `Zihan1004/FNSPID` card and file listing, GitHub
+`Zdong104/FNSPID_Financial_News_Dataset` README and LICENSE, arXiv 2402.06698.
+
+| Item | Value |
+|---|---|
+| Total | 29.6 GB |
+| News | `Stock_news/nasdaq_exteral_data.csv` 23.2 GB; `Stock_news/All_external.csv` 5.73 GB |
+| Prices | `Stock_price/full_history.zip` 590 MB (internal layout not documented) |
+| Scale | 15.7M news records, 29.7M price rows, 4,775 S&P 500 companies, 1999–2023 |
+| News columns | `Date`, `Article_title`, `Stock_symbol`, `Url`, `Publisher`, `Author`, `Article`, `Lsa_summary`, `Luhn_summary`, `Textrank_summary`, `Lexrank_summary`. Many rows have only a title (summaries null in the viewer preview). |
+| Price columns | Date, Open, High, Low, Close, Adj Close, Volume (from Yahoo Finance) |
+| Licence | CC BY-NC 4.0 (card + LICENSE); a README note of 24 Jul 2025 says rights are "released" |
+| Access | open, not gated; direct HTTPS links (`…/resolve/main/…?download=true`) or `wget` per the README |
+| Known quirk | the HF viewer fails on mixed types (Cyrillic text in a numeric column), so read with `dtype=str` |
+
+**How to take a slice (recommendation):** stream `nasdaq_exteral_data.csv` once with pandas
+`chunksize` and `usecols`. Keep rows where `Stock_symbol` is in the chosen tickers and `Date`
+is in the chosen years. Write the slice to `data/raw/fnspid/` with the source file's SHA-256
+and retrieval date, then delete the 23.2 GB file. Needs ~25 GB temporary space
+(D: has 1.4 TB free). Use `full_history.zip` for prices. Per-ticker counts are unknown:
+the paper's 50-stock sample averages ~8,000 articles per stock (402,546 / 50).
+
+*Estimate:* download time ≈ 30 min at 100 Mbit/s, ≈ 2 h at 25 Mbit/s (not measured).
+
+### FinBERT throughput on this laptop (CPU, measured)
+
+Command (repo root; script kept outside the repo):
+
+```bash
+HF_HUB_OFFLINE=1 ./.venv/Scripts/python finbert_throughput.py . 600
+```
+
+It scores the first 600 IBM-2023 articles through the pipeline's own
+`SentimentAnalyzer.analyze_finbert`, one text per call, after a 5-call warm-up.
+torch 2.13.0+cpu, 14 threads, model load 0.55 s.
+
+| Input | Mean tokens | Time | Texts/s |
+|---|---|---|---|
+| Title only | 30.0 | 13.18 s | **45.5** |
+| Title + summary (what `analyze-sentiment` feeds it) | 66.8 | 21.63 s | **27.7** |
+| Title + summary, batches of 32 | 66.8 | 25.30 s | 23.7 (padding makes batching slower here) |
+
+**Scoring a slice** (*estimate*, assuming 10k–20k IBM articles over 2010–2023):
+
+| Text scored | Rate | 10k articles | 20k articles |
+|---|---|---|---|
+| Titles | 45.5/s | 4 min | 7 min |
+| Title + LSA summary (~67 tokens) | 27.7/s | 6 min | 12 min |
+| Full article truncated to 512 tokens (~7.7× the tokens; *extrapolated*) | ~3.5/s | ~0.8 h | ~1.6 h |
+
+Scoring isn't the bottleneck; the 23 GB download is.
+
+**What CUDA torch on the RTX 4050 would change** (*estimate only*): BERT-base inference on a
+6 GB laptop GPU typically runs 10–30× faster than this CPU, so a few hundred to ~1,000
+short texts/s. That saves at most ~1.5 h, and only if full articles are scored. Costs: the
+torch pin changes to a `+cuXXX` build from the PyTorch index (the global rules require that
+in the README), the venv grows by ~2–3 GB, and GPU results differ slightly from the CPU baseline.
+TensorFlow regression gains nothing (no GPU on native Windows). **Recommendation: stay on CPU.**
+
+---
+
+## 10. Risks
+
+1. **FNSPID coverage is unknown.** If IBM news is sparse in some years, shipped #3 needs a
+   wider ticker set. The slice milestone must report counts before any modelling.
+2. **The full 23 GB file must be transferred** to take any slice, and its mixed-type columns
+   need careful parsing.
+3. **Licence ambiguity** (BY-NC vs "rights released"). Non-commercial portfolio use fits
+   either reading; don't commit raw article text (matches the current policy for Alpha
+   Vantage dumps).
+4. **yfinance drift** (NEW-02): any path that downloads prices at run time can't reproduce.
+5. **The real effect may be null.** Today both AUCs sit below 0.5. With honest data and no
+   leakage, sentiment may add nothing measurable; the README must be allowed to say so.
+6. **TensorFlow nondeterminism** (NEW-06) plus oneDNN numeric differences: regression
+   numbers will wobble until seeded and, ideally, made deterministic.
+7. **`pandas_ta` will break on pandas 4** (`Pandas4Warning`); safe while pinned.
+8. **Raw Alpha Vantage news exists only on this laptop**, and the key is revoked. Losing the
+   disk loses the ability to re-score the current dataset (the derived CSVs are committed).
+9. **Public-facing claims are wrong today** (C1, C8, S1–S3, S8, S9). Every week the CV
+   circulates with them is exposure.
+10. **Scope creep.** The regression pipeline isn't part of the sentiment question. Fixing its
+    leakage is cheap, but extending it isn't needed to ship.
+
+---
+
+## 11. Proposed shortest path to shipped (recommendations only)
+
+Sizes: S ≤ ½ day, M ≈ 1 day, L ≈ 2 days of focused work. Total ≈ 5–6 days plus the
+download. Phil and chat Claude decide; nothing here is started.
+
+| # | Milestone | Size | What it proves | Shipped item |
+|---|---|---|---|---|
+| P0 | **Stop the bleeding (Phil, outside this repo).** Reword CV C1/C8 and case study S1–S3/S8/S9 to what the code shows today, or mark them "being re-run". | S | public claims stop being false while work continues | #5 (interim) |
+| P1 | **FNSPID feasibility and slice.** Stream the news CSV once; extract IBM (plus 1–2 backup tickers) for e.g. 2010–2023, and prices from `full_history.zip`; write `data/README.md` and the source hashes. Report counts per year, trading-day coverage and projected test-set size. **Go/no-go gate before any modelling.** | M (+ download) | the data can support hundreds of test samples | #3 |
+| P2 | **FinBERT-only sentiment on the FNSPID slice** (M3b folded into M5). Score titles (+ LSA summary where present); drop VADER, TextBlob and the vendor columns; resolve the `sentiment_score` naming; fix NEW-01 and NEW-03 in the same feature pass; commit the small derived daily-score file so clones don't re-score. | L | one truthful scorer on enough data; deterministic inputs for a clone | #3, #1 |
+| P3 | **Leakage and correctness** (M4, widened). One chronological train/val/test splitter for both pipelines; scalers fit on train only; early stopping on validation; TF seeded; fix AUD-014/016/019/022; dollar-scale test metrics. Capture leaky vs honest numbers. | M | no leakage, metrics you can defend | #2 |
+| P4 | **Reproducibility.** Run log (git SHA, dirty flag, data hash, config, seed, metrics, runtime) to `artifacts/`; save plots; one command (e.g. `main.py reproduce`) that builds data from the committed slice and runs both pipelines; prove it in a clean clone. | M | a stranger gets the same numbers | #1 |
+| P5 | **Honest README** (M6). Every number from a P4 run log; the leakage before/after; the sample size; null results stated plainly. | S–M | README matches captured output | #4 |
+| P6 | **Claims sync and go public.** Update CV and case study from the P5 numbers; Phil makes the repo public after a last history check (scrub the local path in the audit doc). | S | every external claim is true | #5 |
+
+**Why this order:** P1 is the largest unknown and decides whether P2–P5 are worth doing as
+planned, so it goes first. M3b on the old data is skipped because its result would rest on
+23 samples. P3 doesn't depend on P1 and could run in parallel if Phil wants.
+
+**Open decisions for Phil:**
+1. Accept CC BY-NC 4.0 for FNSPID, and the one-time 23 GB transfer?
+2. Which tickers and years for the slice? Suggest IBM 2010–2023 first, KO as backup.
+3. Fold M3b into M5 (skip the characterisation on the 23-sample data)?
+4. Keep the regression pipeline in "shipped" (fix leakage only), or drop it from the claims?
+5. P0: reword the CV/case study now, or wait for P5's numbers?

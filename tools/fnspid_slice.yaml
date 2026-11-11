@@ -1,0 +1,95 @@
+# Settings for tools/fnspid_slice.py (PHI-171).
+# Paths are relative to the repo root.
+
+source:
+  # The official Hugging Face dataset. Community copies are not used.
+  repo: Zihan1004/FNSPID
+  # Pinned dataset commit, so a later upload can't silently change the input.
+  revision: bf9189c41527198897d1af3e17b1a0095279fc45
+  news_file: Stock_news/nasdaq_exteral_data.csv   # the spelling is the dataset's own
+  price_file: Stock_price/full_history.zip
+
+# Symbols kept in the slice (confirmed by Phil, 11 Nov 2026).
+# GOOG and FB are the earlier symbols for Alphabet and Meta.
+tickers:
+  - AAPL
+  - NVDA
+  - MSFT
+  - GOOGL
+  - AMZN
+  - META
+  - AVGO
+  - TSLA
+  - LLY
+  - GOOG
+  - FB
+  - IBM
+  - KO
+
+news:
+  expected_columns:
+    - "Unnamed: 0"
+    - Date
+    - Article_title
+    - Stock_symbol
+    - Url
+    - Publisher
+    - Author
+    - Article
+    - Lsa_summary
+    - Luhn_summary
+    - Textrank_summary
+    - Lexrank_summary
+  symbol_column: Stock_symbol
+  date_column: Date
+  # Rejected rows are always counted. This caps how many are saved for inspection.
+  max_rejects_saved: 100000
+
+paths:
+  # Everything under data/raw/fnspid/ is gitignored: it holds article text.
+  source_dir: data/raw/fnspid/_source
+  news_dir: data/raw/fnspid/news
+  prices_dir: data/raw/fnspid/prices
+  rejects: data/raw/fnspid/rejected_rows.csv
+  # Committed outputs: counts and hashes only, no article text.
+  counts: docs/analysis/fnspid-symbol-year-counts.csv
+  stats: docs/analysis/fnspid-slice-stats.json
+
+# Settings for tools/fnspid_coverage.py (the Phase B report tables).
+coverage:
+  period_start: "2010-01-01"
+  # Same values the classification pipeline uses today (configs/config.yaml).
+  test_share: 0.2
+  # Rows today's feature step loses to indicator windows and lags (151 -> 118).
+  warmup_rows: 33
+  old_ibm_cache: data/raw/data_cache/IBM_2020-01-01_2023-12-31.csv
+  top_symbols: 30
+  data_out: docs/analysis/fnspid-coverage-data.json
+  tables_out: docs/analysis/fnspid-coverage-tables.md
+  # Companies whose news sits under two symbols. Prices come from one of them.
+  companies:
+    - name: Alphabet (GOOGL + GOOG news, GOOG prices)
+      news_symbols: [GOOGL, GOOG]
+      price_symbol: GOOG
+    - name: Meta (META + FB news, FB prices)
+      news_symbols: [META, FB]
+      price_symbol: FB
+  pools:
+    - name: Pooled, one series per company (11)
+      members:
+        - AAPL
+        - NVDA
+        - MSFT
+        - Alphabet (GOOGL + GOOG news, GOOG prices)
+        - AMZN
+        - Meta (META + FB news, FB prices)
+        - AVGO
+        - TSLA
+        - LLY
+        - IBM
+        - KO
+
+fetch:
+  chunk_bytes: 8388608
+  max_attempts: 20
+  timeout_seconds: 60

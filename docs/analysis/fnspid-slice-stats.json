@@ -1,0 +1,141 @@
+{
+  "news_pass": {
+    "count_table_rows": {
+      "AAPL": 9338,
+      "AMZN": 5060,
+      "AVGO": 4156,
+      "FB": 433,
+      "GOOG": 9930,
+      "GOOGL": 1754,
+      "IBM": 1099,
+      "KO": 10521,
+      "LLY": 3545,
+      "META": 0,
+      "MSFT": 8737,
+      "NVDA": 11862,
+      "TSLA": 10587
+    },
+    "pass_seconds": 130.9,
+    "reconciles": true,
+    "rejected_by_reason": {},
+    "rejected_physical_lines_max": 0,
+    "rejected_physical_lines_total": 0,
+    "rejects_saved": 0,
+    "rows_counted": 5744672,
+    "rows_no_symbol": 9804627,
+    "rows_read": 15549299,
+    "rows_rejected": 0,
+    "rows_symbol_normalised": 0,
+    "rows_year_unknown": 0,
+    "run_utc": "2026-11-11T12:16:21Z",
+    "slice_rows": {
+      "AAPL": 9338,
+      "AMZN": 5060,
+      "AVGO": 4156,
+      "FB": 433,
+      "GOOG": 9930,
+      "GOOGL": 1754,
+      "IBM": 1099,
+      "KO": 10521,
+      "LLY": 3545,
+      "META": 0,
+      "MSFT": 8737,
+      "NVDA": 11862,
+      "TSLA": 10587
+    },
+    "slices_match_count_table": true,
+    "source_bytes": 23232979597,
+    "source_file": "nasdaq_exteral_data.csv",
+    "symbols_in_file": 8552,
+    "tickers_with_no_rows": [
+      "META"
+    ]
+  },
+  "news_source_deleted_utc": "2026-11-11T12:22:35Z",
+  "prices": {
+    "archive_layout": {
+      "by_extension": {
+        "": 1,
+        ".csv": 15386
+      },
+      "n_data_csv": 7693,
+      "n_lowercase_names": 259,
+      "n_members": 15387,
+      "sample_header": "date,volume,open,high,low,close,adj close",
+      "sample_names": [
+        "full_history/A.csv",
+        "full_history/AA.csv",
+        "full_history/AAAU.csv",
+        "full_history/AACG.csv",
+        "full_history/AADR.csv"
+      ],
+      "top_level": {
+        "__MACOSX": 7694,
+        "full_history": 7693
+      },
+      "uncompressed_bytes": 2946430139
+    },
+    "members": {
+      "AAPL": "full_history/AAPL.csv",
+      "AMZN": "full_history/AMZN.csv",
+      "AVGO": "full_history/AVGO.csv",
+      "FB": "full_history/FB.csv",
+      "GOOG": "full_history/GOOG.csv",
+      "GOOGL": "full_history/GOOGL.csv",
+      "IBM": "full_history/IBM.csv",
+      "KO": "full_history/KO.csv",
+      "LLY": "full_history/LLY.csv",
+      "MSFT": "full_history/MSFT.csv",
+      "NVDA": "full_history/nvda.csv",
+      "TSLA": "full_history/TSLA.csv"
+    },
+    "missing": [
+      "META"
+    ],
+    "run_utc": "2026-11-11T12:17:24Z"
+  },
+  "source_files": {
+    "news": {
+      "bytes": 23232979597,
+      "hash_seconds": 19.3,
+      "huggingface_api_url": "https://huggingface.co/api/datasets/Zihan1004/FNSPID/tree/bf9189c41527198897d1af3e17b1a0095279fc45/Stock_news",
+      "huggingface_bytes": 23232979597,
+      "huggingface_sha256": "1a7a3eb8e6b97ec19f286f2cfca3371542bddb272ab1eb8f36e33ad98fa5c4da",
+      "match": true,
+      "path": "Stock_news/nasdaq_exteral_data.csv",
+      "repo": "Zihan1004/FNSPID",
+      "revision": "bf9189c41527198897d1af3e17b1a0095279fc45",
+      "sha256": "1a7a3eb8e6b97ec19f286f2cfca3371542bddb272ab1eb8f36e33ad98fa5c4da",
+      "verified_utc": "2026-11-11T12:14:06Z"
+    },
+    "prices": {
+      "bytes": 589525596,
+      "hash_seconds": 0.5,
+      "huggingface_api_url": "https://huggingface.co/api/datasets/Zihan1004/FNSPID/tree/bf9189c41527198897d1af3e17b1a0095279fc45/Stock_price",
+      "huggingface_bytes": 589525596,
+      "huggingface_sha256": "03da4fce7ebea90d5715ba3501773d410ae663b617027b338ef000a9955dab91",
+      "match": true,
+      "path": "Stock_price/full_history.zip",
+      "repo": "Zihan1004/FNSPID",
+      "revision": "bf9189c41527198897d1af3e17b1a0095279fc45",
+      "sha256": "03da4fce7ebea90d5715ba3501773d410ae663b617027b338ef000a9955dab91",
+      "verified_utc": "2026-11-11T12:17:24Z"
+    }
+  },
+  "transfer": {
+    "news": {
+      "attempts": 1,
+      "bytes": 23232979597,
+      "retrieved_utc": "2026-11-11T12:13:39Z",
+      "seconds": 483.4,
+      "url": "https://huggingface.co/datasets/Zihan1004/FNSPID/resolve/bf9189c41527198897d1af3e17b1a0095279fc45/Stock_news/nasdaq_exteral_data.csv"
+    },
+    "prices": {
+      "attempts": 1,
+      "bytes": 589525596,
+      "retrieved_utc": "2026-11-11T12:05:31Z",
+      "seconds": 14.9,
+      "url": "https://huggingface.co/datasets/Zihan1004/FNSPID/resolve/bf9189c41527198897d1af3e17b1a0095279fc45/Stock_price/full_history.zip"
+    }
+  }
+}

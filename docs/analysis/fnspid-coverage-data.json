@@ -1,0 +1,2111 @@
+{
+  "settings": {
+    "period_start": "2010-01-01",
+    "test_share": 0.2,
+    "warmup_rows": 33,
+    "calendar_first": "1962-01-02",
+    "calendar_last": "2023-12-28",
+    "calendar_days": 15606
+  },
+  "tickers": {
+    "AAPL": {
+      "articles": 9338,
+      "unparsed_dates": 0,
+      "first_day": "2020-03-09",
+      "last_day": "2023-12-16",
+      "share_article_text": 0.9493,
+      "share_summary": 0.9493,
+      "share_title_only": 0.0507,
+      "per_year": [
+        {
+          "year": 2020,
+          "articles": 473,
+          "days_with_news": 81,
+          "trading_days_with_news": 61,
+          "trading_days_in_price_file": 253,
+          "share_article_text": 0.0,
+          "share_summary": 0.0,
+          "share_title_only": 1.0
+        },
+        {
+          "year": 2022,
+          "articles": 3094,
+          "days_with_news": 208,
+          "trading_days_with_news": 146,
+          "trading_days_in_price_file": 251,
+          "share_article_text": 1.0,
+          "share_summary": 1.0,
+          "share_title_only": 0.0
+        },
+        {
+          "year": 2023,
+          "articles": 5771,
+          "days_with_news": 350,
+          "trading_days_with_news": 241,
+          "trading_days_in_price_file": 249,
+          "share_article_text": 1.0,
+          "share_summary": 1.0,
+          "share_title_only": 0.0
+        }
+      ],
+      "non_trading": {
+        "articles": 9338,
+        "non_trading_day": 933,
+        "weekend": 817,
+        "weekday_holiday": 116,
+        "after_calendar_end": 0,
+        "share_non_trading": 0.0999
+      },
+      "time_of_day": {
+        "articles": 9338,
+        "share_midnight": 0.9967,
+        "share_on_the_hour": 0.9989,
+        "distinct_times": 19,
+        "by_hour_utc": {
+          "0": 9307,
+          "2": 3,
+          "3": 2,
+          "4": 6,
+          "7": 2,
+          "8": 1,
+          "9": 1,
+          "11": 1,
+          "15": 1,
+          "17": 1,
+          "18": 5,
+          "20": 3,
+          "21": 3,
+          "22": 2
+        }
+      }
+    },
+    "NVDA": {
+      "articles": 11862,
+      "unparsed_dates": 0,
+      "first_day": "2011-03-03",
+      "last_day": "2023-12-16",
+      "share_article_text": 0.7348,
+      "share_summary": 0.7348,
+      "share_title_only": 0.2652,
+      "per_year": [
+        {
+          "year": 2011,
+          "articles": 226,
+          "days_with_news": 96,
+          "trading_days_with_news": 93,
+          "trading_days_in_price_file": 252,
+          "share_article_text": 0.0,
+          "share_summary": 0.0,
+          "share_title_only": 1.0
+        },
+        {
+          "year": 2012,
+          "articles": 183,
+          "days_with_news": 84,
+          "trading_days_with_news": 80,
+          "trading_days_in_price_file": 250,
+          "share_article_text": 0.0,
+          "share_summary": 0.0,
+          "share_title_only": 1.0
+        },
+        {
+          "year": 2013,
+          "articles": 144,
+          "days_with_news": 84,
+          "trading_days_with_news": 79,
+          "trading_days_in_price_file": 252,
+          "share_article_text": 0.0,
+          "share_summary": 0.0,
+          "share_title_only": 1.0
+        },
+        {
+          "year": 2014,
+          "articles": 118,
+          "days_with_news": 47,
+          "trading_days_with_news": 46,
+          "trading_days_in_price_file": 252,
+          "share_article_text": 0.0,
+          "share_summary": 0.0,
+          "share_title_only": 1.0
+        },
+        {
+          "year": 2015,
+          "articles": 180,
+          "days_with_news": 88,
+          "trading_days_with_news": 84,
+          "trading_days_in_price_file": 252,
+          "share_article_text": 0.0,
+          "share_summary": 0.0,
+          "share_title_only": 1.0
+        },
+        {
+          "year": 2016,
+          "articles": 337,
+          "days_with_news": 120,
+          "trading_days_with_news": 116,
+          "trading_days_in_price_file": 252,
+          "share_article_text": 0.0,
+          "share_summary": 0.0,
+          "share_title_only": 1.0
+        },
+        {
+          "year": 2017,
+          "articles": 615,
+          "days_with_news": 198,
+          "trading_days_with_news": 183,
+          "trading_days_in_price_file": 251,
+          "share_article_text": 0.0,
+          "share_summary": 0.0,
+          "share_title_only": 1.0
+        },
+        {
+          "year": 2018,
+          "articles": 526,
+          "days_with_news": 191,
+          "trading_days_with_news": 171,
+          "trading_days_in_price_file": 251,
+          "share_article_text": 0.0,
+          "share_summary": 0.0,
+          "share_title_only": 1.0
+        },
+        {
+          "year": 2019,
+          "articles": 508,
+          "days_with_news": 189,
+          "trading_days_with_news": 178,
+          "trading_days_in_price_file": 252,
+          "share_article_text": 0.0,
+          "share_summary": 0.0,
+          "share_title_only": 1.0
+        },
+        {
+          "year": 2020,
+          "articles": 309,
+          "days_with_news": 100,
+          "trading_days_with_news": 95,
+          "trading_days_in_price_file": 253,
+          "share_article_text": 0.0,
+          "share_summary": 0.0,
+          "share_title_only": 1.0
+        },
+        {
+          "year": 2021,
+          "articles": 711,
+          "days_with_news": 124,
+          "trading_days_with_news": 94,
+          "trading_days_in_price_file": 252,
+          "share_article_text": 1.0,
+          "share_summary": 1.0,
+          "share_title_only": 0.0
+        },
+        {
+          "year": 2022,
+          "articles": 2368,
+          "days_with_news": 344,
+          "trading_days_with_news": 250,
+          "trading_days_in_price_file": 251,
+          "share_article_text": 1.0,
+          "share_summary": 1.0,
+          "share_title_only": 0.0
+        },
+        {
+          "year": 2023,
+          "articles": 5637,
+          "days_with_news": 343,
+          "trading_days_with_news": 241,
+          "trading_days_in_price_file": 249,
+          "share_article_text": 1.0,
+          "share_summary": 1.0,
+          "share_title_only": 0.0
+        }
+      ],
+      "non_trading": {
+        "articles": 11862,
+        "non_trading_day": 869,
+        "weekend": 735,
+        "weekday_holiday": 134,
+        "after_calendar_end": 0,
+        "share_non_trading": 0.0733
+      },
+      "time_of_day": {
+        "articles": 11862,
+        "share_midnight": 0.9978,
+        "share_on_the_hour": 0.9992,
+        "distinct_times": 19,
+        "by_hour_utc": {
+          "0": 11836,
+          "3": 1,
+          "5": 1,
+          "6": 2,
+          "7": 1,
+          "8": 3,
+          "9": 2,
+          "12": 1,
+          "14": 2,
+          "15": 3,
+          "16": 1,
+          "17": 3,
+          "18": 1,
+          "19": 1,
+          "20": 4
+        }
+      }
+    },
+    "MSFT": {
+      "articles": 8737,
+      "unparsed_dates": 0,
+      "first_day": "2022-04-26",
+      "last_day": "2023-12-16",
+      "share_article_text": 1.0,
+      "share_summary": 1.0,
+      "share_title_only": 0.0,
+      "per_year": [
+        {
+          "year": 2022,
+          "articles": 2679,
+          "days_with_news": 246,
+          "trading_days_with_news": 173,
+          "trading_days_in_price_file": 251,
+          "share_article_text": 1.0,
+          "share_summary": 1.0,
+          "share_title_only": 0.0
+        },
+        {
+          "year": 2023,
+          "articles": 6058,
+          "days_with_news": 348,
+          "trading_days_with_news": 241,
+          "trading_days_in_price_file": 249,
+          "share_article_text": 1.0,
+          "share_summary": 1.0,
+          "share_title_only": 0.0
+        }
+      ],
+      "non_trading": {
+        "articles": 8737,
+        "non_trading_day": 780,
+        "weekend": 672,
+        "weekday_holiday": 108,
+        "after_calendar_end": 0,
+        "share_non_trading": 0.0893
+      },
+      "time_of_day": {
+        "articles": 8737,
+        "share_midnight": 0.9977,
+        "share_on_the_hour": 0.9999,
+        "distinct_times": 13,
+        "by_hour_utc": {
+          "0": 8717,
+          "1": 2,
+          "2": 4,
+          "5": 1,
+          "7": 1,
+          "9": 1,
+          "13": 1,
+          "17": 1,
+          "19": 1,
+          "20": 1,
+          "22": 4,
+          "23": 3
+        }
+      }
+    },
+    "GOOGL": {
+      "articles": 1754,
+      "unparsed_dates": 0,
+      "first_day": "2018-07-25",
+      "last_day": "2020-06-10",
+      "share_article_text": 0.0,
+      "share_summary": 0.0,
+      "share_title_only": 1.0,
+      "per_year": [
+        {
+          "year": 2018,
+          "articles": 298,
+          "days_with_news": 106,
+          "trading_days_with_news": 94,
+          "trading_days_in_price_file": 251,
+          "share_article_text": 0.0,
+          "share_summary": 0.0,
+          "share_title_only": 1.0
+        },
+        {
+          "year": 2019,
+          "articles": 767,
+          "days_with_news": 247,
+          "trading_days_with_news": 221,
+          "trading_days_in_price_file": 252,
+          "share_article_text": 0.0,
+          "share_summary": 0.0,
+          "share_title_only": 1.0
+        },
+        {
+          "year": 2020,
+          "articles": 689,
+          "days_with_news": 126,
+          "trading_days_with_news": 109,
+          "trading_days_in_price_file": 63,
+          "share_article_text": 0.0,
+          "share_summary": 0.0,
+          "share_title_only": 1.0
+        }
+      ],
+      "non_trading": {
+        "articles": 1754,
+        "non_trading_day": 82,
+        "weekend": 72,
+        "weekday_holiday": 10,
+        "after_calendar_end": 0,
+        "share_non_trading": 0.0468
+      },
+      "time_of_day": {
+        "articles": 1754,
+        "share_midnight": 0.9943,
+        "share_on_the_hour": 0.9943,
+        "distinct_times": 11,
+        "by_hour_utc": {
+          "0": 1744,
+          "1": 1,
+          "7": 1,
+          "8": 1,
+          "9": 3,
+          "10": 1,
+          "11": 1,
+          "20": 1,
+          "23": 1
+        }
+      }
+    },
+    "AMZN": {
+      "articles": 5060,
+      "unparsed_dates": 0,
+      "first_day": "2020-04-27",
+      "last_day": "2023-12-16",
+      "share_article_text": 0.9451,
+      "share_summary": 0.9451,
+      "share_title_only": 0.0549,
+      "per_year": [
+        {
+          "year": 2020,
+          "articles": 278,
+          "days_with_news": 37,
+          "trading_days_with_news": 28,
+          "trading_days_in_price_file": 253,
+          "share_article_text": 0.0,
+          "share_summary": 0.0,
+          "share_title_only": 1.0
+        },
+        {
+          "year": 2023,
+          "articles": 4782,
+          "days_with_news": 274,
+          "trading_days_with_news": 192,
+          "trading_days_in_price_file": 249,
+          "share_article_text": 1.0,
+          "share_summary": 1.0,
+          "share_title_only": 0.0
+        }
+      ],
+      "non_trading": {
+        "articles": 5060,
+        "non_trading_day": 553,
+        "weekend": 499,
+        "weekday_holiday": 54,
+        "after_calendar_end": 0,
+        "share_non_trading": 0.1093
+      },
+      "time_of_day": {
+        "articles": 5060,
+        "share_midnight": 0.9941,
+        "share_on_the_hour": 0.998,
+        "distinct_times": 24,
+        "by_hour_utc": {
+          "0": 5030,
+          "3": 3,
+          "5": 1,
+          "7": 2,
+          "8": 2,
+          "9": 2,
+          "10": 2,
+          "11": 2,
+          "12": 2,
+          "13": 1,
+          "14": 4,
+          "17": 2,
+          "18": 1,
+          "19": 1,
+          "20": 2,
+          "21": 1,
+          "23": 2
+        }
+      }
+    },
+    "META": {
+      "articles": 0,
+      "unparsed_dates": 0,
+      "first_day": null,
+      "last_day": null,
+      "share_article_text": null,
+      "share_summary": null,
+      "share_title_only": null,
+      "per_year": [],
+      "non_trading": {
+        "articles": 0,
+        "non_trading_day": 0,
+        "weekend": 0,
+        "weekday_holiday": 0,
+        "after_calendar_end": 0,
+        "share_non_trading": null
+      },
+      "time_of_day": {
+        "articles": 0
+      }
+    },
+    "AVGO": {
+      "articles": 4156,
+      "unparsed_dates": 0,
+      "first_day": "2010-06-03",
+      "last_day": "2023-12-16",
+      "share_article_text": 0.0017,
+      "share_summary": 0.0017,
+      "share_title_only": 0.9983,
+      "per_year": [
+        {
+          "year": 2010,
+          "articles": 10,
+          "days_with_news": 10,
+          "trading_days_with_news": 10,
+          "trading_days_in_price_file": 252,
+          "share_article_text": 0.0,
+          "share_summary": 0.0,
+          "share_title_only": 1.0
+        },
+        {
+          "year": 2011,
+          "articles": 52,
+          "days_with_news": 31,
+          "trading_days_with_news": 30,
+          "trading_days_in_price_file": 252,
+          "share_article_text": 0.0,
+          "share_summary": 0.0,
+          "share_title_only": 1.0
+        },
+        {
+          "year": 2012,
+          "articles": 56,
+          "days_with_news": 33,
+          "trading_days_with_news": 32,
+          "trading_days_in_price_file": 250,
+          "share_article_text": 0.0,
+          "share_summary": 0.0,
+          "share_title_only": 1.0
+        },
+        {
+          "year": 2013,
+          "articles": 87,
+          "days_with_news": 38,
+          "trading_days_with_news": 34,
+          "trading_days_in_price_file": 252,
+          "share_article_text": 0.0,
+          "share_summary": 0.0,
+          "share_title_only": 1.0
+        },
+        {
+          "year": 2014,
+          "articles": 98,
+          "days_with_news": 42,
+          "trading_days_with_news": 41,
+          "trading_days_in_price_file": 252,
+          "share_article_text": 0.0,
+          "share_summary": 0.0,
+          "share_title_only": 1.0
+        },
+        {
+          "year": 2015,
+          "articles": 173,
+          "days_with_news": 70,
+          "trading_days_with_news": 64,
+          "trading_days_in_price_file": 252,
+          "share_article_text": 0.0,
+          "share_summary": 0.0,
+          "share_title_only": 1.0
+        },
+        {
+          "year": 2016,
+          "articles": 351,
+          "days_with_news": 141,
+          "trading_days_with_news": 129,
+          "trading_days_in_price_file": 252,
+          "share_article_text": 0.0,
+          "share_summary": 0.0,
+          "share_title_only": 1.0
+        },
+        {
+          "year": 2017,
+          "articles": 811,
+          "days_with_news": 240,
+          "trading_days_with_news": 216,
+          "trading_days_in_price_file": 251,
+          "share_article_text": 0.0,
+          "share_summary": 0.0,
+          "share_title_only": 1.0
+        },
+        {
+          "year": 2018,
+          "articles": 1120,
+          "days_with_news": 278,
+          "trading_days_with_news": 230,
+          "trading_days_in_price_file": 251,
+          "share_article_text": 0.0,
+          "share_summary": 0.0,
+          "share_title_only": 1.0
+        },
+        {
+          "year": 2019,
+          "articles": 1087,
+          "days_with_news": 281,
+          "trading_days_with_news": 237,
+          "trading_days_in_price_file": 252,
+          "share_article_text": 0.0,
+          "share_summary": 0.0,
+          "share_title_only": 1.0
+        },
+        {
+          "year": 2020,
+          "articles": 304,
+          "days_with_news": 102,
+          "trading_days_with_news": 93,
+          "trading_days_in_price_file": 253,
+          "share_article_text": 0.0,
+          "share_summary": 0.0,
+          "share_title_only": 1.0
+        },
+        {
+          "year": 2023,
+          "articles": 7,
+          "days_with_news": 1,
+          "trading_days_with_news": 0,
+          "trading_days_in_price_file": 249,
+          "share_article_text": 1.0,
+          "share_summary": 1.0,
+          "share_title_only": 0.0
+        }
+      ],
+      "non_trading": {
+        "articles": 4156,
+        "non_trading_day": 211,
+        "weekend": 178,
+        "weekday_holiday": 33,
+        "after_calendar_end": 0,
+        "share_non_trading": 0.0508
+      },
+      "time_of_day": {
+        "articles": 4156,
+        "share_midnight": 0.9966,
+        "share_on_the_hour": 0.9976,
+        "distinct_times": 14,
+        "by_hour_utc": {
+          "0": 4143,
+          "1": 1,
+          "3": 2,
+          "4": 2,
+          "5": 3,
+          "6": 1,
+          "7": 1,
+          "10": 2,
+          "13": 1
+        }
+      }
+    },
+    "TSLA": {
+      "articles": 10587,
+      "unparsed_dates": 0,
+      "first_day": "2019-07-01",
+      "last_day": "2023-12-16",
+      "share_article_text": 0.8229,
+      "share_summary": 0.8229,
+      "share_title_only": 0.1771,
+      "per_year": [
+        {
+          "year": 2019,
+          "articles": 733,
+          "days_with_news": 143,
+          "trading_days_with_news": 124,
+          "trading_days_in_price_file": 252,
+          "share_article_text": 0.0,
+          "share_summary": 0.0,
+          "share_title_only": 1.0
+        },
+        {
+          "year": 2020,
+          "articles": 1142,
+          "days_with_news": 141,
+          "trading_days_with_news": 106,
+          "trading_days_in_price_file": 253,
+          "share_article_text": 0.0,
+          "share_summary": 0.0,
+          "share_title_only": 1.0
+        },
+        {
+          "year": 2022,
+          "articles": 3169,
+          "days_with_news": 241,
+          "trading_days_with_news": 169,
+          "trading_days_in_price_file": 251,
+          "share_article_text": 1.0,
+          "share_summary": 1.0,
+          "share_title_only": 0.0
+        },
+        {
+          "year": 2023,
+          "articles": 5543,
+          "days_with_news": 347,
+          "trading_days_with_news": 241,
+          "trading_days_in_price_file": 249,
+          "share_article_text": 1.0,
+          "share_summary": 1.0,
+          "share_title_only": 0.0
+        }
+      ],
+      "non_trading": {
+        "articles": 10587,
+        "non_trading_day": 875,
+        "weekend": 759,
+        "weekday_holiday": 116,
+        "after_calendar_end": 0,
+        "share_non_trading": 0.0826
+      },
+      "time_of_day": {
+        "articles": 10587,
+        "share_midnight": 0.9976,
+        "share_on_the_hour": 0.9991,
+        "distinct_times": 19,
+        "by_hour_utc": {
+          "0": 10562,
+          "3": 2,
+          "4": 2,
+          "5": 2,
+          "6": 1,
+          "7": 1,
+          "8": 1,
+          "11": 1,
+          "13": 1,
+          "15": 1,
+          "16": 1,
+          "17": 3,
+          "18": 2,
+          "19": 2,
+          "20": 4,
+          "22": 1
+        }
+      }
+    },
+    "LLY": {
+      "articles": 3545,
+      "unparsed_dates": 0,
+      "first_day": "2009-08-31",
+      "last_day": "2023-12-16",
+      "share_article_text": 0.002,
+      "share_summary": 0.002,
+      "share_title_only": 0.998,
+      "per_year": [
+        {
+          "year": 2009,
+          "articles": 23,
+          "days_with_news": 14,
+          "trading_days_with_news": 14,
+          "trading_days_in_price_file": 252,
+          "share_article_text": 0.0,
+          "share_summary": 0.0,
+          "share_title_only": 1.0
+        },
+        {
+          "year": 2010,
+          "articles": 149,
+          "days_with_news": 87,
+          "trading_days_with_news": 86,
+          "trading_days_in_price_file": 252,
+          "share_article_text": 0.0,
+          "share_summary": 0.0,
+          "share_title_only": 1.0
+        },
+        {
+          "year": 2011,
+          "articles": 232,
+          "days_with_news": 118,
+          "trading_days_with_news": 112,
+          "trading_days_in_price_file": 252,
+          "share_article_text": 0.0,
+          "share_summary": 0.0,
+          "share_title_only": 1.0
+        },
+        {
+          "year": 2012,
+          "articles": 189,
+          "days_with_news": 95,
+          "trading_days_with_news": 89,
+          "trading_days_in_price_file": 250,
+          "share_article_text": 0.0,
+          "share_summary": 0.0,
+          "share_title_only": 1.0
+        },
+        {
+          "year": 2013,
+          "articles": 151,
+          "days_with_news": 85,
+          "trading_days_with_news": 78,
+          "trading_days_in_price_file": 252,
+          "share_article_text": 0.0,
+          "share_summary": 0.0,
+          "share_title_only": 1.0
+        },
+        {
+          "year": 2014,
+          "articles": 183,
+          "days_with_news": 102,
+          "trading_days_with_news": 97,
+          "trading_days_in_price_file": 252,
+          "share_article_text": 0.0,
+          "share_summary": 0.0,
+          "share_title_only": 1.0
+        },
+        {
+          "year": 2015,
+          "articles": 249,
+          "days_with_news": 112,
+          "trading_days_with_news": 101,
+          "trading_days_in_price_file": 252,
+          "share_article_text": 0.0,
+          "share_summary": 0.0,
+          "share_title_only": 1.0
+        },
+        {
+          "year": 2016,
+          "articles": 251,
+          "days_with_news": 111,
+          "trading_days_with_news": 107,
+          "trading_days_in_price_file": 252,
+          "share_article_text": 0.0,
+          "share_summary": 0.0,
+          "share_title_only": 1.0
+        },
+        {
+          "year": 2017,
+          "articles": 235,
+          "days_with_news": 120,
+          "trading_days_with_news": 112,
+          "trading_days_in_price_file": 251,
+          "share_article_text": 0.0,
+          "share_summary": 0.0,
+          "share_title_only": 1.0
+        },
+        {
+          "year": 2018,
+          "articles": 325,
+          "days_with_news": 144,
+          "trading_days_with_news": 133,
+          "trading_days_in_price_file": 251,
+          "share_article_text": 0.0,
+          "share_summary": 0.0,
+          "share_title_only": 1.0
+        },
+        {
+          "year": 2019,
+          "articles": 1065,
+          "days_with_news": 285,
+          "trading_days_with_news": 230,
+          "trading_days_in_price_file": 252,
+          "share_article_text": 0.0,
+          "share_summary": 0.0,
+          "share_title_only": 1.0
+        },
+        {
+          "year": 2020,
+          "articles": 486,
+          "days_with_news": 119,
+          "trading_days_with_news": 100,
+          "trading_days_in_price_file": 253,
+          "share_article_text": 0.0,
+          "share_summary": 0.0,
+          "share_title_only": 1.0
+        },
+        {
+          "year": 2023,
+          "articles": 7,
+          "days_with_news": 1,
+          "trading_days_with_news": 0,
+          "trading_days_in_price_file": 249,
+          "share_article_text": 1.0,
+          "share_summary": 1.0,
+          "share_title_only": 0.0
+        }
+      ],
+      "non_trading": {
+        "articles": 3545,
+        "non_trading_day": 187,
+        "weekend": 168,
+        "weekday_holiday": 19,
+        "after_calendar_end": 0,
+        "share_non_trading": 0.0528
+      },
+      "time_of_day": {
+        "articles": 3545,
+        "share_midnight": 0.9958,
+        "share_on_the_hour": 0.9972,
+        "distinct_times": 16,
+        "by_hour_utc": {
+          "0": 3530,
+          "1": 1,
+          "2": 3,
+          "3": 2,
+          "5": 1,
+          "8": 2,
+          "10": 1,
+          "11": 3,
+          "12": 1,
+          "20": 1
+        }
+      }
+    },
+    "GOOG": {
+      "articles": 9930,
+      "unparsed_dates": 0,
+      "first_day": "2018-11-13",
+      "last_day": "2023-12-16",
+      "share_article_text": 0.8788,
+      "share_summary": 0.8788,
+      "share_title_only": 0.1212,
+      "per_year": [
+        {
+          "year": 2018,
+          "articles": 47,
+          "days_with_news": 28,
+          "trading_days_with_news": 25,
+          "trading_days_in_price_file": 251,
+          "share_article_text": 0.0,
+          "share_summary": 0.0,
+          "share_title_only": 1.0
+        },
+        {
+          "year": 2019,
+          "articles": 2141,
+          "days_with_news": 330,
+          "trading_days_with_news": 247,
+          "trading_days_in_price_file": 252,
+          "share_article_text": 0.667,
+          "share_summary": 0.667,
+          "share_title_only": 0.333
+        },
+        {
+          "year": 2020,
+          "articles": 2081,
+          "days_with_news": 340,
+          "trading_days_with_news": 252,
+          "trading_days_in_price_file": 253,
+          "share_article_text": 0.7866,
+          "share_summary": 0.7866,
+          "share_title_only": 0.2134
+        },
+        {
+          "year": 2021,
+          "articles": 1472,
+          "days_with_news": 340,
+          "trading_days_with_news": 247,
+          "trading_days_in_price_file": 252,
+          "share_article_text": 1.0,
+          "share_summary": 1.0,
+          "share_title_only": 0.0
+        },
+        {
+          "year": 2022,
+          "articles": 1878,
+          "days_with_news": 358,
+          "trading_days_with_news": 250,
+          "trading_days_in_price_file": 251,
+          "share_article_text": 1.0,
+          "share_summary": 1.0,
+          "share_title_only": 0.0
+        },
+        {
+          "year": 2023,
+          "articles": 2311,
+          "days_with_news": 348,
+          "trading_days_with_news": 241,
+          "trading_days_in_price_file": 249,
+          "share_article_text": 1.0,
+          "share_summary": 1.0,
+          "share_title_only": 0.0
+        }
+      ],
+      "non_trading": {
+        "articles": 9930,
+        "non_trading_day": 1300,
+        "weekend": 1202,
+        "weekday_holiday": 98,
+        "after_calendar_end": 0,
+        "share_non_trading": 0.1309
+      },
+      "time_of_day": {
+        "articles": 9930,
+        "share_midnight": 0.998,
+        "share_on_the_hour": 0.999,
+        "distinct_times": 19,
+        "by_hour_utc": {
+          "0": 9910,
+          "1": 1,
+          "5": 1,
+          "7": 1,
+          "8": 1,
+          "9": 3,
+          "10": 2,
+          "11": 1,
+          "13": 1,
+          "14": 1,
+          "16": 1,
+          "19": 3,
+          "20": 1,
+          "21": 1,
+          "23": 2
+        }
+      }
+    },
+    "FB": {
+      "articles": 433,
+      "unparsed_dates": 0,
+      "first_day": "2020-02-19",
+      "last_day": "2020-06-10",
+      "share_article_text": 0.0,
+      "share_summary": 0.0,
+      "share_title_only": 1.0,
+      "per_year": [
+        {
+          "year": 2020,
+          "articles": 433,
+          "days_with_news": 87,
+          "trading_days_with_news": 74,
+          "trading_days_in_price_file": 127,
+          "share_article_text": 0.0,
+          "share_summary": 0.0,
+          "share_title_only": 1.0
+        }
+      ],
+      "non_trading": {
+        "articles": 433,
+        "non_trading_day": 20,
+        "weekend": 20,
+        "weekday_holiday": 0,
+        "after_calendar_end": 0,
+        "share_non_trading": 0.0462
+      },
+      "time_of_day": {
+        "articles": 433,
+        "share_midnight": 0.9769,
+        "share_on_the_hour": 0.9769,
+        "distinct_times": 11,
+        "by_hour_utc": {
+          "0": 423,
+          "1": 1,
+          "6": 1,
+          "7": 2,
+          "8": 2,
+          "11": 1,
+          "12": 1,
+          "20": 2
+        }
+      }
+    },
+    "IBM": {
+      "articles": 1099,
+      "unparsed_dates": 0,
+      "first_day": "2016-09-23",
+      "last_day": "2023-12-16",
+      "share_article_text": 0.0064,
+      "share_summary": 0.0064,
+      "share_title_only": 0.9936,
+      "per_year": [
+        {
+          "year": 2016,
+          "articles": 106,
+          "days_with_news": 45,
+          "trading_days_with_news": 44,
+          "trading_days_in_price_file": 252,
+          "share_article_text": 0.0,
+          "share_summary": 0.0,
+          "share_title_only": 1.0
+        },
+        {
+          "year": 2017,
+          "articles": 284,
+          "days_with_news": 133,
+          "trading_days_with_news": 121,
+          "trading_days_in_price_file": 251,
+          "share_article_text": 0.0,
+          "share_summary": 0.0,
+          "share_title_only": 1.0
+        },
+        {
+          "year": 2018,
+          "articles": 306,
+          "days_with_news": 132,
+          "trading_days_with_news": 126,
+          "trading_days_in_price_file": 251,
+          "share_article_text": 0.0,
+          "share_summary": 0.0,
+          "share_title_only": 1.0
+        },
+        {
+          "year": 2019,
+          "articles": 222,
+          "days_with_news": 109,
+          "trading_days_with_news": 103,
+          "trading_days_in_price_file": 252,
+          "share_article_text": 0.0,
+          "share_summary": 0.0,
+          "share_title_only": 1.0
+        },
+        {
+          "year": 2020,
+          "articles": 174,
+          "days_with_news": 71,
+          "trading_days_with_news": 69,
+          "trading_days_in_price_file": 253,
+          "share_article_text": 0.0,
+          "share_summary": 0.0,
+          "share_title_only": 1.0
+        },
+        {
+          "year": 2023,
+          "articles": 7,
+          "days_with_news": 1,
+          "trading_days_with_news": 0,
+          "trading_days_in_price_file": 249,
+          "share_article_text": 1.0,
+          "share_summary": 1.0,
+          "share_title_only": 0.0
+        }
+      ],
+      "non_trading": {
+        "articles": 1099,
+        "non_trading_day": 37,
+        "weekend": 35,
+        "weekday_holiday": 2,
+        "after_calendar_end": 0,
+        "share_non_trading": 0.0337
+      },
+      "time_of_day": {
+        "articles": 1099,
+        "share_midnight": 0.9873,
+        "share_on_the_hour": 0.9909,
+        "distinct_times": 14,
+        "by_hour_utc": {
+          "0": 1085,
+          "1": 2,
+          "5": 1,
+          "6": 2,
+          "7": 2,
+          "8": 1,
+          "9": 2,
+          "13": 1,
+          "17": 2,
+          "20": 1
+        }
+      }
+    },
+    "KO": {
+      "articles": 10521,
+      "unparsed_dates": 0,
+      "first_day": "2009-06-22",
+      "last_day": "2023-12-16",
+      "share_article_text": 0.7268,
+      "share_summary": 0.7268,
+      "share_title_only": 0.2732,
+      "per_year": [
+        {
+          "year": 2009,
+          "articles": 40,
+          "days_with_news": 31,
+          "trading_days_with_news": 29,
+          "trading_days_in_price_file": 252,
+          "share_article_text": 0.175,
+          "share_summary": 0.175,
+          "share_title_only": 0.825
+        },
+        {
+          "year": 2010,
+          "articles": 348,
+          "days_with_news": 164,
+          "trading_days_with_news": 151,
+          "trading_days_in_price_file": 252,
+          "share_article_text": 0.1695,
+          "share_summary": 0.1695,
+          "share_title_only": 0.8305
+        },
+        {
+          "year": 2011,
+          "articles": 324,
+          "days_with_news": 149,
+          "trading_days_with_news": 138,
+          "trading_days_in_price_file": 252,
+          "share_article_text": 0.2099,
+          "share_summary": 0.2099,
+          "share_title_only": 0.7901
+        },
+        {
+          "year": 2012,
+          "articles": 489,
+          "days_with_news": 201,
+          "trading_days_with_news": 188,
+          "trading_days_in_price_file": 250,
+          "share_article_text": 0.4683,
+          "share_summary": 0.4683,
+          "share_title_only": 0.5317
+        },
+        {
+          "year": 2013,
+          "articles": 554,
+          "days_with_news": 211,
+          "trading_days_with_news": 191,
+          "trading_days_in_price_file": 252,
+          "share_article_text": 0.5487,
+          "share_summary": 0.5487,
+          "share_title_only": 0.4513
+        },
+        {
+          "year": 2014,
+          "articles": 947,
+          "days_with_news": 254,
+          "trading_days_with_news": 226,
+          "trading_days_in_price_file": 252,
+          "share_article_text": 0.5829,
+          "share_summary": 0.5829,
+          "share_title_only": 0.4171
+        },
+        {
+          "year": 2015,
+          "articles": 786,
+          "days_with_news": 276,
+          "trading_days_with_news": 230,
+          "trading_days_in_price_file": 252,
+          "share_article_text": 0.687,
+          "share_summary": 0.687,
+          "share_title_only": 0.313
+        },
+        {
+          "year": 2016,
+          "articles": 914,
+          "days_with_news": 272,
+          "trading_days_with_news": 231,
+          "trading_days_in_price_file": 252,
+          "share_article_text": 0.6827,
+          "share_summary": 0.6827,
+          "share_title_only": 0.3173
+        },
+        {
+          "year": 2017,
+          "articles": 883,
+          "days_with_news": 289,
+          "trading_days_with_news": 237,
+          "trading_days_in_price_file": 251,
+          "share_article_text": 0.7305,
+          "share_summary": 0.7305,
+          "share_title_only": 0.2695
+        },
+        {
+          "year": 2018,
+          "articles": 783,
+          "days_with_news": 256,
+          "trading_days_with_news": 225,
+          "trading_days_in_price_file": 251,
+          "share_article_text": 0.751,
+          "share_summary": 0.751,
+          "share_title_only": 0.249
+        },
+        {
+          "year": 2019,
+          "articles": 805,
+          "days_with_news": 272,
+          "trading_days_with_news": 232,
+          "trading_days_in_price_file": 252,
+          "share_article_text": 0.7366,
+          "share_summary": 0.7366,
+          "share_title_only": 0.2634
+        },
+        {
+          "year": 2020,
+          "articles": 831,
+          "days_with_news": 281,
+          "trading_days_with_news": 220,
+          "trading_days_in_price_file": 253,
+          "share_article_text": 0.7473,
+          "share_summary": 0.7473,
+          "share_title_only": 0.2527
+        },
+        {
+          "year": 2021,
+          "articles": 556,
+          "days_with_news": 243,
+          "trading_days_with_news": 195,
+          "trading_days_in_price_file": 252,
+          "share_article_text": 1.0,
+          "share_summary": 1.0,
+          "share_title_only": 0.0
+        },
+        {
+          "year": 2022,
+          "articles": 966,
+          "days_with_news": 303,
+          "trading_days_with_news": 239,
+          "trading_days_in_price_file": 251,
+          "share_article_text": 1.0,
+          "share_summary": 1.0,
+          "share_title_only": 0.0
+        },
+        {
+          "year": 2023,
+          "articles": 1295,
+          "days_with_news": 324,
+          "trading_days_with_news": 239,
+          "trading_days_in_price_file": 249,
+          "share_article_text": 1.0,
+          "share_summary": 1.0,
+          "share_title_only": 0.0
+        }
+      ],
+      "non_trading": {
+        "articles": 10521,
+        "non_trading_day": 836,
+        "weekend": 747,
+        "weekday_holiday": 89,
+        "after_calendar_end": 0,
+        "share_non_trading": 0.0795
+      },
+      "time_of_day": {
+        "articles": 10521,
+        "share_midnight": 0.9987,
+        "share_on_the_hour": 0.999,
+        "distinct_times": 15,
+        "by_hour_utc": {
+          "0": 10507,
+          "2": 1,
+          "4": 1,
+          "6": 3,
+          "7": 1,
+          "8": 4,
+          "10": 1,
+          "20": 1,
+          "22": 1,
+          "23": 1
+        }
+      }
+    }
+  },
+  "date_column": {
+    "shapes": {
+      "9999-99-99 99:99:99 AAA": 77022
+    },
+    "time_zones": {
+      "UTC": 77022
+    },
+    "by_hour_utc": {
+      "0": 76794,
+      "1": 9,
+      "2": 11,
+      "3": 12,
+      "4": 11,
+      "5": 11,
+      "6": 10,
+      "7": 15,
+      "8": 18,
+      "9": 14,
+      "10": 9,
+      "11": 10,
+      "12": 5,
+      "13": 6,
+      "14": 7,
+      "15": 5,
+      "16": 3,
+      "17": 12,
+      "18": 9,
+      "19": 8,
+      "20": 21,
+      "21": 5,
+      "22": 8,
+      "23": 9
+    },
+    "articles": 77022
+  },
+  "prices": {
+    "AAPL": {
+      "member": "full_history/AAPL.csv",
+      "close_jumps_over_50pct": [
+        "2020-07-06"
+      ],
+      "largest_close_move": 0.7433,
+      "adj_close_seams": [],
+      "largest_adj_vs_close_gap": 0.0065,
+      "adj_equals_close_on_last_day": true,
+      "rows": 10852,
+      "first_date": "1980-12-12",
+      "last_date": "2023-12-28",
+      "duplicate_dates": 0,
+      "calendar_days_missing": 1,
+      "columns": [
+        "date",
+        "open",
+        "high",
+        "low",
+        "close",
+        "adj close",
+        "volume"
+      ]
+    },
+    "NVDA": {
+      "member": "full_history/nvda.csv",
+      "close_jumps_over_50pct": [],
+      "largest_close_move": 0.2981,
+      "adj_close_seams": [],
+      "largest_adj_vs_close_gap": 0.0063,
+      "adj_equals_close_on_last_day": true,
+      "rows": 6275,
+      "first_date": "1999-01-22",
+      "last_date": "2023-12-28",
+      "duplicate_dates": 0,
+      "calendar_days_missing": 1,
+      "columns": [
+        "date",
+        "open",
+        "high",
+        "low",
+        "close",
+        "adj close",
+        "volume"
+      ]
+    },
+    "MSFT": {
+      "member": "full_history/MSFT.csv",
+      "close_jumps_over_50pct": [],
+      "largest_close_move": 0.1474,
+      "adj_close_seams": [
+        "2020-07-06"
+      ],
+      "largest_adj_vs_close_gap": 0.0317,
+      "adj_equals_close_on_last_day": true,
+      "rows": 9526,
+      "first_date": "1986-03-13",
+      "last_date": "2023-12-28",
+      "duplicate_dates": 0,
+      "calendar_days_missing": 1,
+      "columns": [
+        "date",
+        "volume",
+        "open",
+        "high",
+        "low",
+        "close",
+        "adj close"
+      ]
+    },
+    "GOOGL": {
+      "member": "full_history/GOOGL.csv",
+      "close_jumps_over_50pct": [],
+      "largest_close_move": 0.1626,
+      "adj_close_seams": [],
+      "largest_adj_vs_close_gap": 0.0,
+      "adj_equals_close_on_last_day": true,
+      "rows": 3932,
+      "first_date": "2004-08-19",
+      "last_date": "2020-04-01",
+      "duplicate_dates": 0,
+      "calendar_days_missing": 0,
+      "columns": [
+        "date",
+        "open",
+        "high",
+        "low",
+        "close",
+        "adj close",
+        "volume"
+      ]
+    },
+    "AMZN": {
+      "member": "full_history/AMZN.csv",
+      "close_jumps_over_50pct": [
+        "2020-07-06"
+      ],
+      "largest_close_move": 0.9471,
+      "adj_close_seams": [],
+      "largest_adj_vs_close_gap": 0.0,
+      "adj_equals_close_on_last_day": true,
+      "rows": 6700,
+      "first_date": "1997-05-15",
+      "last_date": "2023-12-28",
+      "duplicate_dates": 0,
+      "calendar_days_missing": 1,
+      "columns": [
+        "date",
+        "open",
+        "high",
+        "low",
+        "close",
+        "adj close",
+        "volume"
+      ]
+    },
+    "META": {
+      "member": null
+    },
+    "AVGO": {
+      "member": "full_history/AVGO.csv",
+      "close_jumps_over_50pct": [],
+      "largest_close_move": 0.1991,
+      "adj_close_seams": [
+        "2020-07-06"
+      ],
+      "largest_adj_vs_close_gap": 0.0971,
+      "adj_equals_close_on_last_day": true,
+      "rows": 3624,
+      "first_date": "2009-08-06",
+      "last_date": "2023-12-28",
+      "duplicate_dates": 0,
+      "calendar_days_missing": 0,
+      "columns": [
+        "date",
+        "open",
+        "high",
+        "low",
+        "close",
+        "adj close",
+        "volume"
+      ]
+    },
+    "TSLA": {
+      "member": "full_history/TSLA.csv",
+      "close_jumps_over_50pct": [
+        "2020-07-06"
+      ],
+      "largest_close_move": 0.9243,
+      "adj_close_seams": [],
+      "largest_adj_vs_close_gap": 0.0,
+      "adj_equals_close_on_last_day": true,
+      "rows": 3399,
+      "first_date": "2010-06-29",
+      "last_date": "2023-12-28",
+      "duplicate_dates": 0,
+      "calendar_days_missing": 0,
+      "columns": [
+        "date",
+        "volume",
+        "open",
+        "high",
+        "low",
+        "close",
+        "adj close"
+      ]
+    },
+    "LLY": {
+      "member": "full_history/LLY.csv",
+      "close_jumps_over_50pct": [],
+      "largest_close_move": 0.1568,
+      "adj_close_seams": [
+        "2020-07-06"
+      ],
+      "largest_adj_vs_close_gap": 0.0481,
+      "adj_equals_close_on_last_day": true,
+      "rows": 13006,
+      "first_date": "1972-06-01",
+      "last_date": "2023-12-28",
+      "duplicate_dates": 0,
+      "calendar_days_missing": 1,
+      "columns": [
+        "date",
+        "volume",
+        "open",
+        "high",
+        "low",
+        "close",
+        "adj close"
+      ]
+    },
+    "GOOG": {
+      "member": "full_history/GOOG.csv",
+      "close_jumps_over_50pct": [
+        "2020-07-06"
+      ],
+      "largest_close_move": 0.9489,
+      "adj_close_seams": [],
+      "largest_adj_vs_close_gap": 0.0,
+      "adj_equals_close_on_last_day": true,
+      "rows": 4874,
+      "first_date": "2004-08-19",
+      "last_date": "2023-12-28",
+      "duplicate_dates": 0,
+      "calendar_days_missing": 0,
+      "columns": [
+        "date",
+        "volume",
+        "open",
+        "high",
+        "low",
+        "close",
+        "adj close"
+      ]
+    },
+    "FB": {
+      "member": "full_history/FB.csv",
+      "close_jumps_over_50pct": [],
+      "largest_close_move": 0.2961,
+      "adj_close_seams": [],
+      "largest_adj_vs_close_gap": 0.0,
+      "adj_equals_close_on_last_day": true,
+      "rows": 2044,
+      "first_date": "2012-05-18",
+      "last_date": "2020-07-02",
+      "duplicate_dates": 0,
+      "calendar_days_missing": 0,
+      "columns": [
+        "date",
+        "open",
+        "high",
+        "low",
+        "close",
+        "adj close",
+        "volume"
+      ]
+    },
+    "IBM": {
+      "member": "full_history/IBM.csv",
+      "close_jumps_over_50pct": [],
+      "largest_close_move": 0.1285,
+      "adj_close_seams": [
+        "2020-04-02"
+      ],
+      "largest_adj_vs_close_gap": 0.1703,
+      "adj_equals_close_on_last_day": true,
+      "rows": 15605,
+      "first_date": "1962-01-02",
+      "last_date": "2023-12-28",
+      "duplicate_dates": 0,
+      "calendar_days_missing": 1,
+      "columns": [
+        "date",
+        "open",
+        "high",
+        "low",
+        "close",
+        "adj close",
+        "volume"
+      ]
+    },
+    "KO": {
+      "member": "full_history/KO.csv",
+      "close_jumps_over_50pct": [],
+      "largest_close_move": 0.0967,
+      "adj_close_seams": [
+        "2020-07-06"
+      ],
+      "largest_adj_vs_close_gap": 0.1024,
+      "adj_equals_close_on_last_day": true,
+      "rows": 15606,
+      "first_date": "1962-01-02",
+      "last_date": "2023-12-28",
+      "duplicate_dates": 0,
+      "calendar_days_missing": 0,
+      "columns": [
+        "date",
+        "volume",
+        "open",
+        "high",
+        "low",
+        "close",
+        "adj close"
+      ]
+    }
+  },
+  "ibm_vs_old_cache": {
+    "old_file": "data/raw/data_cache/IBM_2020-01-01_2023-12-31.csv",
+    "old_columns": [
+      "Date",
+      "Close",
+      "High",
+      "Low",
+      "Open",
+      "Volume"
+    ],
+    "old_rows": 1006,
+    "new_rows_in_old_range": 1005,
+    "matched_rows": 1005,
+    "fnspid_close_vs_old_close": {
+      "max_relative_difference": 0.346589,
+      "median_relative_difference": 0.164624,
+      "date_of_max": "2020-01-13",
+      "fnspid_value": 136.6,
+      "old_value": 101.4415,
+      "max_by_year": {
+        "2020": 0.3466,
+        "2021": 0.2232,
+        "2022": 0.1646,
+        "2023": 0.1096
+      }
+    },
+    "fnspid_adj_close_vs_old_close": {
+      "max_relative_difference": 0.332673,
+      "median_relative_difference": 0.057093,
+      "date_of_max": "2020-02-26",
+      "fnspid_value": 139.75,
+      "old_value": 104.8644,
+      "max_by_year": {
+        "2020": 0.3327,
+        "2021": 0.0571,
+        "2022": 0.0571,
+        "2023": 0.0571
+      }
+    },
+    "dates_only_in_old_cache": [
+      "2023-12-29"
+    ]
+  },
+  "projections": [
+    {
+      "name": "AAPL",
+      "period_start": "2010-01-04",
+      "period_end": "2023-12-28",
+      "price_days": 3521,
+      "news_days": 448,
+      "share_of_price_days_with_news": 0.1272,
+      "test_days_news_only": 83,
+      "plus_minus_news_only": 0.1076,
+      "test_days_all_trading_days": 697,
+      "plus_minus_all_trading_days": 0.0371,
+      "share_up_days": 0.5287,
+      "majority_guess_accuracy": 0.5287,
+      "test_window_start_news_only": "2023-08-21",
+      "share_up_days_in_test_window": 0.6024,
+      "majority_guess_accuracy_in_test_window": 0.6024
+    },
+    {
+      "name": "NVDA",
+      "period_start": "2010-01-04",
+      "period_end": "2023-12-28",
+      "price_days": 3521,
+      "news_days": 1710,
+      "share_of_price_days_with_news": 0.4857,
+      "test_days_news_only": 335,
+      "plus_minus_news_only": 0.0535,
+      "test_days_all_trading_days": 697,
+      "plus_minus_all_trading_days": 0.0371,
+      "share_up_days": 0.5267,
+      "majority_guess_accuracy": 0.5267,
+      "test_window_start_news_only": "2022-08-17",
+      "share_up_days_in_test_window": 0.5433,
+      "majority_guess_accuracy_in_test_window": 0.5433
+    },
+    {
+      "name": "MSFT",
+      "period_start": "2010-01-04",
+      "period_end": "2023-12-28",
+      "price_days": 3521,
+      "news_days": 414,
+      "share_of_price_days_with_news": 0.1176,
+      "test_days_news_only": 76,
+      "plus_minus_news_only": 0.1124,
+      "test_days_all_trading_days": 697,
+      "plus_minus_all_trading_days": 0.0371,
+      "share_up_days": 0.5224,
+      "majority_guess_accuracy": 0.5224,
+      "test_window_start_news_only": "2023-08-30",
+      "share_up_days_in_test_window": 0.5921,
+      "majority_guess_accuracy_in_test_window": 0.5921
+    },
+    {
+      "name": "GOOGL",
+      "period_start": "2010-01-04",
+      "period_end": "2020-04-01",
+      "price_days": 2579,
+      "news_days": 377,
+      "share_of_price_days_with_news": 0.1462,
+      "test_days_news_only": 68,
+      "plus_minus_news_only": 0.1188,
+      "test_days_all_trading_days": 509,
+      "plus_minus_all_trading_days": 0.0434,
+      "share_up_days": 0.5225,
+      "majority_guess_accuracy": 0.5225,
+      "test_window_start_news_only": "2019-12-20",
+      "share_up_days_in_test_window": 0.5224,
+      "majority_guess_accuracy_in_test_window": 0.5224
+    },
+    {
+      "name": "AMZN",
+      "period_start": "2010-01-04",
+      "period_end": "2023-12-28",
+      "price_days": 3521,
+      "news_days": 220,
+      "share_of_price_days_with_news": 0.0625,
+      "test_days_news_only": 37,
+      "plus_minus_news_only": 0.1611,
+      "test_days_all_trading_days": 697,
+      "plus_minus_all_trading_days": 0.0371,
+      "share_up_days": 0.5273,
+      "majority_guess_accuracy": 0.5273,
+      "test_window_start_news_only": "2023-10-24",
+      "share_up_days_in_test_window": 0.6216,
+      "majority_guess_accuracy_in_test_window": 0.6216
+    },
+    {
+      "name": "META",
+      "price_days": 0,
+      "note": "no price file"
+    },
+    {
+      "name": "AVGO",
+      "period_start": "2010-01-04",
+      "period_end": "2023-12-28",
+      "price_days": 3521,
+      "news_days": 1116,
+      "share_of_price_days_with_news": 0.317,
+      "test_days_news_only": 216,
+      "plus_minus_news_only": 0.0667,
+      "test_days_all_trading_days": 697,
+      "plus_minus_all_trading_days": 0.0371,
+      "share_up_days": 0.5355,
+      "majority_guess_accuracy": 0.5355,
+      "test_window_start_news_only": "2019-06-25",
+      "share_up_days_in_test_window": 0.5509,
+      "majority_guess_accuracy_in_test_window": 0.5509
+    },
+    {
+      "name": "TSLA",
+      "period_start": "2010-06-29",
+      "period_end": "2023-12-28",
+      "price_days": 3399,
+      "news_days": 640,
+      "share_of_price_days_with_news": 0.1883,
+      "test_days_news_only": 121,
+      "plus_minus_news_only": 0.0891,
+      "test_days_all_trading_days": 673,
+      "plus_minus_all_trading_days": 0.0378,
+      "share_up_days": 0.518,
+      "majority_guess_accuracy": 0.518,
+      "test_window_start_news_only": "2023-06-27",
+      "share_up_days_in_test_window": 0.5124,
+      "majority_guess_accuracy_in_test_window": 0.5124
+    },
+    {
+      "name": "LLY",
+      "period_start": "2010-01-04",
+      "period_end": "2023-12-28",
+      "price_days": 3521,
+      "news_days": 1245,
+      "share_of_price_days_with_news": 0.3536,
+      "test_days_news_only": 242,
+      "plus_minus_news_only": 0.063,
+      "test_days_all_trading_days": 697,
+      "plus_minus_all_trading_days": 0.0371,
+      "share_up_days": 0.5378,
+      "majority_guess_accuracy": 0.5378,
+      "test_window_start_news_only": "2019-05-14",
+      "share_up_days_in_test_window": 0.5372,
+      "majority_guess_accuracy_in_test_window": 0.5372
+    },
+    {
+      "name": "GOOG",
+      "period_start": "2010-01-04",
+      "period_end": "2023-12-28",
+      "price_days": 3521,
+      "news_days": 1262,
+      "share_of_price_days_with_news": 0.3584,
+      "test_days_news_only": 245,
+      "plus_minus_news_only": 0.0626,
+      "test_days_all_trading_days": 697,
+      "plus_minus_all_trading_days": 0.0371,
+      "share_up_days": 0.5256,
+      "majority_guess_accuracy": 0.5256,
+      "test_window_start_news_only": "2022-12-27",
+      "share_up_days_in_test_window": 0.5265,
+      "majority_guess_accuracy_in_test_window": 0.5265
+    },
+    {
+      "name": "FB",
+      "period_start": "2012-05-18",
+      "period_end": "2020-07-02",
+      "price_days": 2044,
+      "news_days": 74,
+      "share_of_price_days_with_news": 0.0362,
+      "test_days_news_only": 8,
+      "plus_minus_news_only": 0.3465,
+      "test_days_all_trading_days": 402,
+      "plus_minus_all_trading_days": 0.0489,
+      "share_up_days": 0.5277,
+      "majority_guess_accuracy": 0.5277,
+      "test_window_start_news_only": "2020-05-27",
+      "share_up_days_in_test_window": 0.375,
+      "majority_guess_accuracy_in_test_window": 0.625
+    },
+    {
+      "name": "IBM",
+      "period_start": "2010-01-04",
+      "period_end": "2023-12-28",
+      "price_days": 3521,
+      "news_days": 463,
+      "share_of_price_days_with_news": 0.1315,
+      "test_days_news_only": 86,
+      "plus_minus_news_only": 0.1057,
+      "test_days_all_trading_days": 697,
+      "plus_minus_all_trading_days": 0.0371,
+      "share_up_days": 0.5196,
+      "majority_guess_accuracy": 0.5196,
+      "test_window_start_news_only": "2019-10-29",
+      "share_up_days_in_test_window": 0.5116,
+      "majority_guess_accuracy_in_test_window": 0.5116
+    },
+    {
+      "name": "KO",
+      "period_start": "2010-01-04",
+      "period_end": "2023-12-28",
+      "price_days": 3521,
+      "news_days": 2942,
+      "share_of_price_days_with_news": 0.8356,
+      "test_days_news_only": 581,
+      "plus_minus_news_only": 0.0407,
+      "test_days_all_trading_days": 697,
+      "plus_minus_all_trading_days": 0.0371,
+      "share_up_days": 0.5264,
+      "majority_guess_accuracy": 0.5264,
+      "test_window_start_news_only": "2021-06-15",
+      "share_up_days_in_test_window": 0.5387,
+      "majority_guess_accuracy_in_test_window": 0.5387
+    },
+    {
+      "name": "Alphabet (GOOGL + GOOG news, GOOG prices)",
+      "period_start": "2010-01-04",
+      "period_end": "2023-12-28",
+      "price_days": 3521,
+      "news_days": 1333,
+      "share_of_price_days_with_news": 0.3786,
+      "test_days_news_only": 260,
+      "plus_minus_news_only": 0.0608,
+      "test_days_all_trading_days": 697,
+      "plus_minus_all_trading_days": 0.0371,
+      "share_up_days": 0.5256,
+      "majority_guess_accuracy": 0.5256,
+      "test_window_start_news_only": "2022-12-05",
+      "share_up_days_in_test_window": 0.5154,
+      "majority_guess_accuracy_in_test_window": 0.5154
+    },
+    {
+      "name": "Meta (META + FB news, FB prices)",
+      "period_start": "2012-05-18",
+      "period_end": "2020-07-02",
+      "price_days": 2044,
+      "news_days": 74,
+      "share_of_price_days_with_news": 0.0362,
+      "test_days_news_only": 8,
+      "plus_minus_news_only": 0.3465,
+      "test_days_all_trading_days": 402,
+      "plus_minus_all_trading_days": 0.0489,
+      "share_up_days": 0.5277,
+      "majority_guess_accuracy": 0.5277,
+      "test_window_start_news_only": "2020-05-27",
+      "share_up_days_in_test_window": 0.375,
+      "majority_guess_accuracy_in_test_window": 0.625
+    },
+    {
+      "name": "Pooled, one series per company (11)",
+      "price_days": 37132,
+      "news_days": 10605,
+      "share_of_price_days_with_news": 0.2856,
+      "test_days_news_only": 2045,
+      "plus_minus_news_only": 0.0217,
+      "test_days_all_trading_days": 7348,
+      "plus_minus_all_trading_days": 0.0114,
+      "members": [
+        "AAPL",
+        "NVDA",
+        "MSFT",
+        "Alphabet (GOOGL + GOOG news, GOOG prices)",
+        "AMZN",
+        "Meta (META + FB news, FB prices)",
+        "AVGO",
+        "TSLA",
+        "LLY",
+        "IBM",
+        "KO"
+      ]
+    }
+  ],
+  "whole_file": {
+    "symbols": 8552,
+    "articles": 5744672,
+    "articles_by_year": {
+      "1969": 1,
+      "2009": 12340,
+      "2010": 104508,
+      "2011": 193742,
+      "2012": 269671,
+      "2013": 279092,
+      "2014": 335415,
+      "2015": 523560,
+      "2016": 506555,
+      "2017": 456731,
+      "2018": 654639,
+      "2019": 640422,
+      "2020": 351832,
+      "2021": 181623,
+      "2022": 280354,
+      "2023": 954117,
+      "2024": 70
+    },
+    "top": [
+      {
+        "symbol": "GILD",
+        "articles": 12363,
+        "years_with_news": 14
+      },
+      {
+        "symbol": "NVDA",
+        "articles": 11862,
+        "years_with_news": 13
+      },
+      {
+        "symbol": "QQQ",
+        "articles": 11813,
+        "years_with_news": 13
+      },
+      {
+        "symbol": "BABA",
+        "articles": 11625,
+        "years_with_news": 10
+      },
+      {
+        "symbol": "WFC",
+        "articles": 11301,
+        "years_with_news": 13
+      },
+      {
+        "symbol": "INTC",
+        "articles": 11157,
+        "years_with_news": 7
+      },
+      {
+        "symbol": "MRK",
+        "articles": 10739,
+        "years_with_news": 14
+      },
+      {
+        "symbol": "TSLA",
+        "articles": 10587,
+        "years_with_news": 4
+      },
+      {
+        "symbol": "KO",
+        "articles": 10481,
+        "years_with_news": 14
+      },
+      {
+        "symbol": "BROGW",
+        "articles": 10456,
+        "years_with_news": 1
+      },
+      {
+        "symbol": "BPYPO",
+        "articles": 9979,
+        "years_with_news": 1
+      },
+      {
+        "symbol": "GOOG",
+        "articles": 9930,
+        "years_with_news": 6
+      },
+      {
+        "symbol": "DIS",
+        "articles": 9654,
+        "years_with_news": 5
+      },
+      {
+        "symbol": "BHFAL",
+        "articles": 9614,
+        "years_with_news": 1
+      },
+      {
+        "symbol": "MU",
+        "articles": 9605,
+        "years_with_news": 13
+      },
+      {
+        "symbol": "T",
+        "articles": 9463,
+        "years_with_news": 8
+      },
+      {
+        "symbol": "MS",
+        "articles": 9458,
+        "years_with_news": 14
+      },
+      {
+        "symbol": "AAPL",
+        "articles": 9338,
+        "years_with_news": 3
+      },
+      {
+        "symbol": "AMD",
+        "articles": 9209,
+        "years_with_news": 9
+      },
+      {
+        "symbol": "PMAY",
+        "articles": 9108,
+        "years_with_news": 1
+      },
+      {
+        "symbol": "CLSN",
+        "articles": 9105,
+        "years_with_news": 12
+      },
+      {
+        "symbol": "ACGLO",
+        "articles": 9014,
+        "years_with_news": 1
+      },
+      {
+        "symbol": "DNOV",
+        "articles": 8990,
+        "years_with_news": 1
+      },
+      {
+        "symbol": "GSEE",
+        "articles": 8966,
+        "years_with_news": 1
+      },
+      {
+        "symbol": "QCOM",
+        "articles": 8954,
+        "years_with_news": 14
+      },
+      {
+        "symbol": "FDEV",
+        "articles": 8891,
+        "years_with_news": 1
+      },
+      {
+        "symbol": "OCFCP",
+        "articles": 8832,
+        "years_with_news": 1
+      },
+      {
+        "symbol": "PFFL",
+        "articles": 8822,
+        "years_with_news": 1
+      },
+      {
+        "symbol": "CMCSA",
+        "articles": 8818,
+        "years_with_news": 14
+      },
+      {
+        "symbol": "BRK",
+        "articles": 8792,
+        "years_with_news": 11
+      }
+    ],
+    "median_articles_per_symbol": 228.0
+  }
+}

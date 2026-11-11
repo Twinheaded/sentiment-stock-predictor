@@ -38,6 +38,12 @@ __pycache__/
 # never descend into it, so the `!` negation below would never be evaluated.
 /data/raw/sentiment_cache/*
 !/data/raw/sentiment_cache/daily_sentiment_*.csv
+
+# FNSPID slice (PHI-171): third-party article text and prices under
+# CC BY-NC 4.0, plus the downloaded source files. Never committed.
+# data/README.md says how to rebuild it with tools/fnspid_slice.py.
+/data/raw/fnspid/
+
 /data/interim/*
 !/data/interim/.gitkeep
 /data/processed/*

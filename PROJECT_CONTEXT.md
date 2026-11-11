@@ -5,6 +5,11 @@ Written by the M0 refresh audit (PHI-166, 8 Nov 2026) against `main` at `2b3f24d
 It builds on the July audit (`docs/audit/AUDIT_2026-07-25.md`, findings AUD-001 to AUD-022)
 and the M3a records (PHI-76). Refresh this file when a milestone closes.
 
+**Updated 11 Nov 2026 by P1 (PHI-171, FNSPID feasibility and slice):** the FNSPID parts of
+§8 to §11 now hold measured results, §3 lists the new tools, and two corrections from the
+PHI-166 review are applied (§3 split, §4 machine row). P1 changed no pipeline code, so
+§5 to §7 stand as written.
+
 Everything here was observed on this laptop on 8 Nov 2026 unless marked *estimate*.
 File references are `path:line` at `2b3f24d`.
 
@@ -46,7 +51,7 @@ py -3.12 -m venv .venv
 ```
 
 ```bash
-./.venv/Scripts/python -m pytest          # 7 tests; one needs internet (yfinance)
+./.venv/Scripts/python -m pytest          # 32 tests (7 pipeline + 25 slice tool); one needs internet (yfinance)
 ./.venv/Scripts/python main.py --help
 ```
 
@@ -83,7 +88,7 @@ CLASSIFICATION
  yfinance or price cache ──► src/features/engineering.py: load_and_merge_data (inner join on date)
                             └──► StockFeatureEngineer.prepare_modeling_data
                                  target → indicators → interactions → lags → dropna
-                                 → chronological 76/9/15 split → RobustScaler fit on train only
+                                 → chronological split, nominally 72/8/20 → RobustScaler fit on train only
                             └──► src/models/classification.py: StockClassifier (RF default)
                             └──► main.py: baseline (18 features) vs enhanced (35) → stdout
 
@@ -106,8 +111,17 @@ REGRESSION
   Price caches are gitignored (`.gitignore:27-28`).
 - The ensemble sentiment is the mean of **four** scorers: VADER, TextBlob, FinBERT and
   Alpha Vantage's own score (`src/sentiment/analyzer.py:342-354`).
-- Test and tool code: `tests/` (7 tests), `tools/harness.py` (M3a behaviour snapshot
-  and compare), `tools/analyse_sentiment_change.py` (produced `docs/analysis/finbert-vs-ensemble.md`).
+- The split takes 20% for test, then 10% of the rest for validation
+  (`src/features/engineering.py:272-273` and `:310-313`; `test_size: 0.2` in
+  `configs/config.yaml`). On today's 118 clean rows that is 86 train / 9 val / 23 test.
+- Test and tool code: `tests/` (32 tests: 7 for the pipelines, 25 for the slice tool),
+  `tools/harness.py` (M3a behaviour snapshot and compare),
+  `tools/analyse_sentiment_change.py` (produced `docs/analysis/finbert-vs-ensemble.md`).
+- FNSPID tools (P1, PHI-171), not wired into either pipeline yet:
+  `tools/fnspid_slice.py` (download, hash check, the one pass over the news file, price
+  extraction), `tools/fnspid_coverage.py` (the coverage tables) and their settings in
+  `tools/fnspid_slice.yaml`. The slice lives in `data/raw/fnspid/` (gitignored);
+  `data/README.md` records its source, licence, hashes and how to rebuild it.
 - Snapshots: `.baseline/` (gitignored). M3a's Phase 0 is `run1`/`run2`, its close-out is
   `p5`. This audit added `phi166` (8 Nov 2026, `.venv`).
 
@@ -124,7 +138,7 @@ REGRESSION
 | FinBERT | `ProsusAI/finbert` in the Hugging Face cache (`~/.cache/huggingface/hub`, 836 MB). Runs fine with `HF_HUB_OFFLINE=1`. |
 | Credentials | Only `ALPHA_VANTAGE_API_KEY`, read from the environment or `.env` (`main.py:46-50,77`). `.env.example` has placeholders. The key is revoked (PHI-73). |
 | Repo | `Twinheaded/sentiment-stock-predictor`, **private** (`gh repo view --json visibility` → `PRIVATE`). |
-| Machine | 20 logical CPUs, RTX 4050 6 GB (unused). No runs Fridays 14:23–15:05 AEDT (tennis runner). |
+| Machine | 20 logical CPUs, RTX 4050 6 GB (unused). |
 
 ---
 
@@ -219,7 +233,7 @@ Totals: **11 fixed, 1 obsolete, 10 open** (AUD-002, 004, 008, 014, 015, 016, 017
 | NEW-08 | Low | `relevance_score` is collected and never used; 57.6% of IBM-2023 articles score below 0.10 relevance. | `src/sentiment/collector.py:139`; `docs/analysis/finbert-vs-ensemble.md` |
 | NEW-09 | Low | `test_data_processor` needs live internet (yfinance), so the suite fails offline. | `tests/test_data_processor.py:18-25` |
 | NEW-10 | Info | The repo is private, but the CV calls it a "public portfolio project". | `gh repo view` → `PRIVATE` |
-| NEW-11 | Info | Global rules not yet applied here: no run log (git SHA, data hash, seed), no `set_seed()`, no `data/README.md`, no `DECISIONS_LOG.md`. | file listing |
+| NEW-11 | Info | Global rules not yet applied here: no run log (git SHA, data hash, seed), no `set_seed()`, no `DECISIONS_LOG.md`. (`data/README.md` was added by P1, 11 Nov.) | file listing |
 
 ---
 
@@ -326,6 +340,31 @@ are the two that a reader could check and find false.
   reproducible); unify the two date windows (config comment says this is an M5 decision);
   write `data/README.md`; record the source file hash in the run log.
 
+**Measured by P1 (PHI-171, 11 Nov 2026).** Full report: `docs/analysis/fnspid-coverage.md`.
+
+- **Done:** the slice exists locally for 13 symbols (AAPL, NVDA, MSFT, GOOGL, AMZN, META,
+  AVGO, TSLA, LLY, GOOG, FB, IBM, KO), with prices; `data/README.md` is written; both
+  source hashes match Hugging Face; the row counts reconcile.
+- **"IBM is present": yes, but thinly.** 1,099 articles, 2016–2020 plus 7 in 2023, 99%
+  title-only. Projected test set: 86 days. IBM can't carry the headline result.
+- **KO and NVDA can.** KO has news on 84% of trading days from 2010 to 2023 (581 projected
+  test days). NVDA has 335. Every other listed ticker is under 300 on its own.
+- **META has no rows and no price file.** FB has 433 rows, all in 2020.
+- **Only 37% of the file's rows carry a symbol** (5.74M of 15.55M). The rest can't be
+  tied to a ticker by the dataset's own field.
+- **Article text is mostly absent before 2021 and always present from 2021.** Titles are
+  in every row. This changes P2: score titles, or the train and test sets get different
+  kinds of input.
+- **The `Date` column has no time of day** (99.7% are `00:00:00 UTC`), so it can't show
+  whether an article came out before the close. P2 must map articles to trading days
+  conservatively.
+- **"Use FNSPID's price file" needs a repair step first.** Each price file is two
+  downloads joined in 2020 on different scales: `close` drops 74–95% on 2020-07-06 for
+  AAPL, AMZN, TSLA and GOOG, and `adj close` jumps for every dividend payer. KO's `close`
+  and both NVDA columns are clean.
+- **The audit's "Cyrillic in a numeric column" trap wasn't found.** The first column is
+  numeric or blank in all 15.5M rows. Cyrillic text sits in `Publisher`, in no-symbol rows.
+
 ### M6 — honest README (PHI-79)
 
 - **Still right:** the README is fabricated and describes the pre-M3a layout throughout.
@@ -340,7 +379,25 @@ are the two that a reader could check and find false.
 
 ## 9. Sizing
 
-### FNSPID (from official documentation only; nothing downloaded)
+### FNSPID (measured by P1, 11 Nov 2026)
+
+| Item | Measured |
+|---|---|
+| News file | 23,232,979,597 bytes; SHA-256 `1a7a3eb8…c4da`, equal to Hugging Face's |
+| Price archive | 589,525,596 bytes; SHA-256 `03da4fce…ab91`, equal to Hugging Face's; 7,693 price files plus 7,694 macOS debris entries; 2.9 GB unpacked |
+| Transfer | news 483 s (about 48 MB/s), prices 15 s, one attempt each |
+| The pass | 131 s for 15,549,299 rows with Python's `csv` module; hashing 23 GB took under a minute |
+| Rows | 5,744,672 with a symbol (8,552 symbols), 9,804,627 without, 0 rejected |
+| Slice on disk | 401 MB of news for 13 symbols, 9 MB of prices, the 562 MB zip kept; the 23 GB file deleted |
+| Peak disk | about 24.2 GB on D:, nothing on C: |
+| Parquet | the official dataset offers none, so the full CSV was transferred |
+
+The table below is the pre-download estimate from the audit, kept for comparison.
+Differences found: the news file has a twelfth column (`Unnamed: 0`, first); the price
+columns are lower-case and their order varies by file; the mixed-type quirk wasn't found
+in this file.
+
+### FNSPID as documented (from official documentation, before the download)
 
 Sources: Hugging Face `Zihan1004/FNSPID` card and file listing, GitHub
 `Zdong104/FNSPID_Financial_News_Dataset` README and LICENSE, arXiv 2402.06698.
@@ -357,14 +414,10 @@ Sources: Hugging Face `Zihan1004/FNSPID` card and file listing, GitHub
 | Access | open, not gated; direct HTTPS links (`…/resolve/main/…?download=true`) or `wget` per the README |
 | Known quirk | the HF viewer fails on mixed types (Cyrillic text in a numeric column), so read with `dtype=str` |
 
-**How to take a slice (recommendation):** stream `nasdaq_exteral_data.csv` once with pandas
-`chunksize` and `usecols`. Keep rows where `Stock_symbol` is in the chosen tickers and `Date`
-is in the chosen years. Write the slice to `data/raw/fnspid/` with the source file's SHA-256
-and retrieval date, then delete the 23.2 GB file. Needs ~25 GB temporary space
-(D: has 1.4 TB free). Use `full_history.zip` for prices. Per-ticker counts are unknown:
-the paper's 50-stock sample averages ~8,000 articles per stock (402,546 / 50).
-
-*Estimate:* download time ≈ 30 min at 100 Mbit/s, ≈ 2 h at 25 Mbit/s (not measured).
+**How the slice is taken:** `tools/fnspid_slice.py` (see `data/README.md`). It downloads
+the file, checks its hash, reads it once with Python's `csv` module keeping every cell as
+text, writes one CSV per ticker to `data/raw/fnspid/news/`, and deletes the 23 GB file.
+Per-ticker counts for all 8,552 symbols are in `docs/analysis/fnspid-symbol-year-counts.csv`.
 
 ### FinBERT throughput on this laptop (CPU, measured)
 
@@ -384,7 +437,8 @@ torch 2.13.0+cpu, 14 threads, model load 0.55 s.
 | Title + summary (what `analyze-sentiment` feeds it) | 66.8 | 21.63 s | **27.7** |
 | Title + summary, batches of 32 | 66.8 | 25.30 s | 23.7 (padding makes batching slower here) |
 
-**Scoring a slice** (*estimate*, assuming 10k–20k IBM articles over 2010–2023):
+**Scoring a slice** (*estimate*, made before P1 for 10k–20k articles. Measured since:
+KO has 10,521 articles and NVDA 11,862, so the estimate holds for them; IBM has 1,099):
 
 | Text scored | Rate | 10k articles | 20k articles |
 |---|---|---|---|
@@ -392,7 +446,7 @@ torch 2.13.0+cpu, 14 threads, model load 0.55 s.
 | Title + LSA summary (~67 tokens) | 27.7/s | 6 min | 12 min |
 | Full article truncated to 512 tokens (~7.7× the tokens; *extrapolated*) | ~3.5/s | ~0.8 h | ~1.6 h |
 
-Scoring isn't the bottleneck; the 23 GB download is.
+Scoring isn't the bottleneck. Nor, as measured, is the download (8 minutes).
 
 **What CUDA torch on the RTX 4050 would change** (*estimate only*): BERT-base inference on a
 6 GB laptop GPU typically runs 10–30× faster than this CPU, so a few hundred to ~1,000
@@ -405,16 +459,24 @@ TensorFlow regression gains nothing (no GPU on native Windows). **Recommendation
 
 ## 10. Risks
 
-1. **FNSPID coverage is unknown.** If IBM news is sparse in some years, shipped #3 needs a
-   wider ticker set. The slice milestone must report counts before any modelling.
-2. **The full 23 GB file must be transferred** to take any slice, and its mixed-type columns
-   need careful parsing.
+1. **FNSPID coverage is now known, and it is uneven** (P1). IBM is too thin (86 projected
+   test days). KO (581) and NVDA (335) clear the 300-day yardstick; nothing else listed
+   does alone. Choosing KO changes the project's headline ticker.
+2. **FNSPID's prices have a seam in 2020** (P1). Used as they are, they put a false
+   74–95% one-day drop into AAPL, AMZN, TSLA and GOOG, and a false jump into every
+   dividend payer's `adj close`. They must be repaired or re-sourced before modelling.
+2a. **FNSPID's news changes character in 2021** (P1): title-only before, full text after.
+   A model fed article text would train and test on different kinds of input.
+2b. **FNSPID's dates carry no time of day** (P1), so a careless join leaks next-day
+   information into the features.
 3. **Licence ambiguity** (BY-NC vs "rights released"). Non-commercial portfolio use fits
    either reading; don't commit raw article text (matches the current policy for Alpha
    Vantage dumps).
 4. **yfinance drift** (NEW-02): any path that downloads prices at run time can't reproduce.
 5. **The real effect may be null.** Today both AUCs sit below 0.5. With honest data and no
    leakage, sentiment may add nothing measurable; the README must be allowed to say so.
+   P1 adds the bar to clear: every listed ticker closed up on 52–54% of days, so "always
+   guess up" scores 53.9% in KO's test window. Report it beside every accuracy figure.
 6. **TensorFlow nondeterminism** (NEW-06) plus oneDNN numeric differences: regression
    numbers will wobble until seeded and, ideally, made deterministic.
 7. **`pandas_ta` will break on pandas 4** (`Pandas4Warning`); safe while pinned.
@@ -430,13 +492,20 @@ TensorFlow regression gains nothing (no GPU on native Windows). **Recommendation
 ## 11. Proposed shortest path to shipped (recommendations only)
 
 Sizes: S ≤ ½ day, M ≈ 1 day, L ≈ 2 days of focused work. Total ≈ 5–6 days plus the
-download. Phil and chat Claude decide; nothing here is started.
+download. Phil and chat Claude decide.
+
+**Status, 11 Nov 2026:** the five open decisions at the end of this section are all made
+(recorded on PHI-166 and PHI-171): FNSPID is accepted under CC BY-NC 4.0; a wide ticker
+set was sliced and the first ticker is chosen from the coverage report; M3b is folded
+into P2; the regression pipeline gets its leakage fixed and nothing more; P0 moves to the
+end and joins P6. The milestones are PHI-171 (P1) to PHI-176 (P6).
+**P1 is done and awaits Phil's go/no-go.** Its recommendation: go, with KO first.
 
 | # | Milestone | Size | What it proves | Shipped item |
 |---|---|---|---|---|
 | P0 | **Stop the bleeding (Phil, outside this repo).** Reword CV C1/C8 and case study S1–S3/S8/S9 to what the code shows today, or mark them "being re-run". | S | public claims stop being false while work continues | #5 (interim) |
 | P1 | **FNSPID feasibility and slice.** Stream the news CSV once; extract IBM (plus 1–2 backup tickers) for e.g. 2010–2023, and prices from `full_history.zip`; write `data/README.md` and the source hashes. Report counts per year, trading-day coverage and projected test-set size. **Go/no-go gate before any modelling.** | M (+ download) | the data can support hundreds of test samples | #3 |
-| P2 | **FinBERT-only sentiment on the FNSPID slice** (M3b folded into M5). Score titles (+ LSA summary where present); drop VADER, TextBlob and the vendor columns; resolve the `sentiment_score` naming; fix NEW-01 and NEW-03 in the same feature pass; commit the small derived daily-score file so clones don't re-score. | L | one truthful scorer on enough data; deterministic inputs for a clone | #3, #1 |
+| P2 | **FinBERT-only sentiment on the FNSPID slice** (M3b folded into M5). Score titles (+ LSA summary where present); drop VADER, TextBlob and the vendor columns; resolve the `sentiment_score` naming; fix NEW-01 and NEW-03 in the same feature pass; commit the small derived daily-score file so clones don't re-score. *Added by P1's findings:* repair the 2020 price seam; score titles for every row, since summaries exist only where article text does, which is rarely before 2021; map each article to a trading day it can't leak into; report the majority-guess baseline. | L | one truthful scorer on enough data; deterministic inputs for a clone | #3, #1 |
 | P3 | **Leakage and correctness** (M4, widened). One chronological train/val/test splitter for both pipelines; scalers fit on train only; early stopping on validation; TF seeded; fix AUD-014/016/019/022; dollar-scale test metrics. Capture leaky vs honest numbers. | M | no leakage, metrics you can defend | #2 |
 | P4 | **Reproducibility.** Run log (git SHA, dirty flag, data hash, config, seed, metrics, runtime) to `artifacts/`; save plots; one command (e.g. `main.py reproduce`) that builds data from the committed slice and runs both pipelines; prove it in a clean clone. | M | a stranger gets the same numbers | #1 |
 | P5 | **Honest README** (M6). Every number from a P4 run log; the leakage before/after; the sample size; null results stated plainly. | S–M | README matches captured output | #4 |
@@ -446,7 +515,10 @@ download. Phil and chat Claude decide; nothing here is started.
 planned, so it goes first. M3b on the old data is skipped because its result would rest on
 23 samples. P3 doesn't depend on P1 and could run in parallel if Phil wants.
 
-**Open decisions for Phil:**
+**Open decision for Phil now:** go or no-go on FNSPID, and which ticker to model first
+(`docs/analysis/fnspid-coverage.md` §8).
+
+**Decisions as first listed on 8 Nov (all since made; see the status note above):**
 1. Accept CC BY-NC 4.0 for FNSPID, and the one-time 23 GB transfer?
 2. Which tickers and years for the slice? Suggest IBM 2010–2023 first, KO as backup.
 3. Fold M3b into M5 (skip the characterisation on the 23-sample data)?

@@ -1,7 +1,7 @@
 # Unified configuration for both pipelines.
 #
 #   common:          values that are semantically shared by BOTH pipelines
-#   classification:  news sentiment -> next-day up/down classification
+#   classification:  FinBERT news sentiment -> up/down classification per day
 #   regression:      LSTM/GRU sequence forecasting (+ SARIMA ensemble)
 #
 # KEY NAMING: keys are lowercase here and are upper-cased by the loader, so
@@ -20,39 +20,62 @@
 #   - Filesystem paths are NOT stored here. They are derived in the loader from
 #     the merged values, so they stay repo-root-anchored.
 
-common:
-  ticker: IBM
-  end_date: "2023-12-31"
-
+common: {}
+  # Nothing is shared at the moment. Until P2 (PHI-172) `ticker` and `end_date`
+  # lived here. They moved into each section when classification switched to
+  # KO on the FNSPID period while regression stayed on IBM.
+  #
   # NOTE: TEST_SIZE is deliberately NOT promoted here. Both pipelines happen to
   # use 0.2, but they are unrelated knobs -- one splits engineered daily rows,
   # the other splits generated sequences. Coincidental equality is not shared
   # meaning, and promoting it would couple two things that should move freely.
 
 classification:
-  # --- START DATE DIVERGENCE: DELIBERATE, NOT AN OVERSIGHT -------------------
-  # This pipeline is bounded by the sentiment data, which begins 2023-05-17 and
-  # cannot be extended: the Alpha Vantage key is revoked and its free tier only
-  # ever served recent articles, so the window is unrecoverable. `regression`
-  # below uses 2020-01-01 because it needs the longer price history for
-  # sequence generation and has no sentiment dependency.
-  # Converging the two windows is an M5 decision -- it would mean discarding
-  # either the sequence history or the irreplaceable sentiment window.
-  start_date: "2023-01-01"
+  # --- What is modelled (the headline declared on PHI-172, 12 Nov 2026) ------
+  # Data: the FNSPID slice (see data/README.md). Prices come from
+  # data/raw/fnspid/prices/<ticker>.csv and the daily FinBERT scores from
+  # data/processed/daily_sentiment_<ticker>.csv.
+  ticker: KO
+  # First and last trading day of the period.
+  start_date: "2010-01-04"
+  end_date: "2023-12-28"
 
-  # --- Sentiment analysis ---
-  enable_finbert: true
+  # What the model predicts for trading day T:
+  #   strict: T closes above T's own open. News dated before T is certain to
+  #           be public by T's open.
+  #   loose:  T closes above the previous close. News published after that
+  #           close may already be in the inputs.
+  target: strict
+
+  # Which articles count:
+  #   all:     every title FNSPID files under the ticker
+  #   company: only titles that name the company (keywords below)
+  article_filter: all
+
+  # --- Sentiment scoring ---
+  # FinBERT is the only scorer. It runs offline from the local Hugging Face
+  # cache; titles only.
+  finbert_model: ProsusAI/finbert
+
+  # Titles that "name the company". `phrases` match as whole words in any
+  # letter case; `symbols` match as whole words in this exact case.
+  # Fixed on 12 Nov 2026 before any result was computed.
+  company_keywords:
+    KO:
+      phrases: ["coca-cola", "coca cola", "coke"]
+      symbols: ["KO"]
+    NVDA:
+      phrases: ["nvidia"]
+      symbols: ["NVDA"]
 
   # --- Feature engineering ---
-  # Predict whether the price rises (1) or falls (0) N trading days ahead.
-  prediction_horizon: 1
+  # Lags, in trading days, for the sentiment score, the article count, the
+  # return and the 10-day volatility.
+  lag_days: [1, 2, 3]
   # Substrings used to strip sentiment features for the no-sentiment baseline.
   sentiment_keywords:
     - sentiment
-    - vader
-    - textblob
-    - finbert
-    - news_volume
+    - news_count
 
   # --- Modelling ---
   model_type: random_forest
@@ -66,9 +89,11 @@ classification:
   validation_size: 0.1   # fraction of the training set
 
 regression:
-  # See the divergence note under `classification` above. 2020 gives the
-  # sequence model four years of price history; it has no sentiment dependency.
+  # Unchanged by P2: IBM from yfinance, with no sentiment dependency. 2020
+  # gives the sequence model four years of price history.
+  ticker: IBM
   start_date: "2020-01-01"
+  end_date: "2023-12-31"
 
   # --- Sequence construction ---
   n_steps: 60        # days per input sequence

@@ -222,19 +222,25 @@ def capture(outdir):
         load_and_merge_data = resolve("load_and_merge_data")
         StockClassifier = resolve("StockClassifier")
 
+        # P2 (PHI-172): the classification path reads FNSPID prices and the
+        # daily FinBERT score file; the engineer takes a target and lag depth.
         merged = load_and_merge_data(
-            stock_ticker=cfg.TICKER, start_date=cfg.START_DATE, end_date=cfg.END_DATE,
-            stock_cache_file=cfg.STOCK_DATA_FILE, sentiment_file=cfg.DAILY_SENTIMENT_FILE,
+            price_file=cfg.PRICE_FILE, sentiment_file=cfg.DAILY_SENTIMENT_FILE,
+            start_date=cfg.START_DATE, end_date=cfg.END_DATE,
+            article_filter=cfg.ARTICLE_FILTER,
         )
         merged.to_csv(out / "clf_merged.csv", index=False)
 
-        engineer = StockFeatureEngineer(prediction_horizon=cfg.PREDICTION_HORIZON)
+        engineer = StockFeatureEngineer(target=cfg.TARGET, lags=cfg.LAG_DAYS)
         data = engineer.prepare_modeling_data(
             merged, test_size=cfg.TEST_SIZE,
             validation_size=cfg.VALIDATION_SIZE, scale=True)
         for key in ("X_train", "y_train", "X_val", "y_val", "X_test", "y_test"):
             save_npy(f"clf_{key}.npy", data[key])
+        save_npy("clf_test_dates.npy",
+                 data["dates_test"].to_numpy().astype("datetime64[ns]"))
         save_json("clf_feature_names.json", data["feature_names"])
+        save_json("clf_row_counts.json", data["row_counts"])
 
         sentiment_feats = [f for f in data["feature_names"]
                            if any(s in f.lower() for s in cfg.SENTIMENT_KEYWORDS)]

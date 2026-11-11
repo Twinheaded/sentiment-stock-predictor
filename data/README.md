@@ -10,10 +10,16 @@ Where each dataset in `data/` comes from, what is committed, and how to rebuild 
 | `data/raw/fnspid/prices/<TICKER>.csv` | FNSPID daily prices for the same symbols | No |
 | `data/raw/fnspid/_source/full_history.zip` | FNSPID's price archive as downloaded (590 MB) | No |
 | `data/raw/fnspid/rejected_rows.csv` | rows the slice tool rejected (none in this run) | No |
-| `data/raw/sentiment_cache/daily_sentiment_*.csv` | derived daily scores from Alpha Vantage news (2023–2024) | **Yes** |
+| `data/interim/finbert_scores/<TICKER>.csv` | FinBERT score of every article title, **with the titles** (P2) | No |
+| `data/processed/daily_sentiment_<TICKER>.csv` | FinBERT scores per trading day for KO and NVDA: counts and means, no text (P2) | **Yes** |
+| `data/raw/sentiment_cache/daily_sentiment_*.csv` | derived daily scores from Alpha Vantage news (2023–2024). **No longer read by the pipeline** | **Yes** |
 | `data/raw/sentiment_cache/raw_news_*.csv`, `alphavantage_*` | raw Alpha Vantage articles | No |
-| `data/raw/data_cache/`, `data/raw/stock_data_cache/` | yfinance price caches from 2025 | No |
-| `data/interim/`, `data/processed/` | empty | — |
+| `data/raw/data_cache/` | yfinance price cache from 2025, read by the regression pipeline | No |
+| `data/raw/stock_data_cache/` | yfinance price cache from 2025. No longer read by the pipeline | No |
+
+What the pipelines read today: the classification pipeline reads
+`data/raw/fnspid/prices/` and `data/processed/daily_sentiment_<TICKER>.csv`.
+The regression pipeline reads `data/raw/data_cache/` (or downloads from yfinance).
 
 `data/raw/` is treated as immutable: nothing edits these files after they are written.
 
@@ -151,7 +157,91 @@ both on record. On this laptop the transfer took 8 minutes and the pass 131 seco
 To change the tickers, edit `tools/fnspid_slice.yaml` and rebuild.
 `fnspid-symbol-year-counts.csv` shows what every symbol offers before you do.
 
-## Alpha Vantage sentiment (2023–2024)
+## FinBERT daily scores (PHI-172)
+
+The classification pipeline's sentiment input, built from the FNSPID slice above.
+
+### Files
+
+| File | Rows | In git? |
+|---|---|---|
+| `data/processed/daily_sentiment_KO.csv` | 3,521 (every KO trading day, 2010-01-04 to 2023-12-28) | **Yes** |
+| `data/processed/daily_sentiment_NVDA.csv` | 3,521 | **Yes** |
+| `data/interim/finbert_scores/KO.csv`, `NVDA.csv` | one per article (10,521 and 11,862), **with titles** | No |
+
+Daily file columns: `date`, `article_count`, `sentiment_score`,
+`company_article_count`, `company_sentiment_score`. Scores are written to 6 decimal
+places. A day with no articles has a count of 0 and an empty score. The files hold no
+titles, text or URLs.
+
+### How a score is made
+
+- **Scorer:** FinBERT (`ProsusAI/finbert`, cache revision `4556d13`) and nothing else,
+  run offline from the local Hugging Face cache. Score = P(positive) − P(negative).
+- **Text:** the article title only, trimmed of surrounding spaces.
+- **Repeats:** the same title on the same date counts once (KO 157 removed, NVDA 154).
+- **The day rule:** an article feeds the first trading day strictly after its date.
+  The trading calendar is the ticker's own FNSPID price file. So Friday, Saturday and
+  Sunday articles feed Monday, and nothing dated T is used for T.
+- **`sentiment_score`:** the mean score of the day's articles. The `company_` columns
+  use only titles that name the company (keyword lists in `configs/config.yaml`).
+
+### What the run produced (12 Nov 2026)
+
+| | KO | NVDA |
+|---|---|---|
+| Source rows | 10,521 | 11,862 |
+| Distinct titles scored | 9,648 | 10,923 |
+| Scoring time | 157 s | 178 s |
+| Same-date repeats removed | 157 | 154 |
+| Feeding a day before the period | 40 | 0 |
+| Counted in the daily file | 10,324 | 11,708 |
+| Of those, naming the company | 4,138 | 4,639 |
+| Trading days with news | 2,995 | 1,737 |
+| Trading days with company-naming news | 1,998 | 1,284 |
+
+Check: 10,521 = 10,324 + 157 + 40, and 11,862 = 11,708 + 154 + 0.
+A second scoring run of each ticker gave identical scores (largest difference 0.0) and
+byte-identical daily files. The counts are in `docs/analysis/p2-scoring-stats.json`.
+
+### How to rebuild
+
+Needs the slice's news and price files for the ticker, and FinBERT in the local
+Hugging Face cache (the code never downloads it).
+
+```bash
+./.venv/Scripts/python main.py analyze-sentiment
+```
+
+```bash
+./.venv/Scripts/python main.py analyze-sentiment --ticker NVDA
+```
+
+```bash
+./.venv/Scripts/python main.py analyze-sentiment --check
+```
+
+`--check` scores again and compares with the saved scores without writing anything.
+
+**A fresh clone has the daily files but not the prices.** `train-models` also needs
+`data/raw/fnspid/prices/<TICKER>.csv`. To get only the prices (a 590 MB download):
+
+```bash
+./.venv/Scripts/python tools/fnspid_slice.py fetch --only prices
+```
+
+```bash
+./.venv/Scripts/python tools/fnspid_slice.py verify --only prices
+```
+
+```bash
+./.venv/Scripts/python tools/fnspid_slice.py prices
+```
+
+## Alpha Vantage sentiment (2023–2024): no longer read
+
+**The pipeline stopped reading these files in P2 (PHI-172, 12 Nov 2026).** They stay in
+the repo until P5 decides what happens to them.
 
 The four committed `daily_sentiment_*.csv` files are daily scores derived from Alpha
 Vantage's news API in 2025. The free tier returned only recent articles (AUD-021), and
@@ -159,6 +249,9 @@ the key has since been revoked, so they can't be regenerated. The raw articles e
 on the original laptop and are gitignored.
 
 ## yfinance price caches
+
+Since P2 only the regression pipeline uses yfinance prices (`data/raw/data_cache/`).
+The classification pipeline reads FNSPID prices instead.
 
 Downloaded in 2025 by the pipeline and gitignored. A fresh download today returns
 different (re-adjusted) prices, so results from a clean clone differ (NEW-02 in

@@ -1,0 +1,44 @@
+# Settings for tools/p2_results.py (P2, PHI-172).
+#
+# The headline run is configs/config.yaml exactly as committed. Each comparison
+# run changes ONE thing, given here as an override of that config.
+# The headline and the verdict rule were fixed on PHI-172 on 12 Nov 2026,
+# before any result existed. Don't reorder or edit them after seeing results.
+
+runs:
+  - id: headline
+    label: "Headline: KO, strict target, all tagged titles"
+    changes: "nothing (the config as committed)"
+    overrides: {}
+  - id: loose_target
+    label: "Comparison 1: the loose target"
+    changes: "target: close above the previous close, instead of above the day's open"
+    overrides:
+      target: loose
+  - id: company_titles
+    label: "Comparison 2: company-naming titles only"
+    changes: "articles: only titles that name the company"
+    overrides:
+      article_filter: company
+  - id: nvda
+    label: "Comparison 3: NVDA with the headline settings"
+    changes: "ticker: NVDA instead of KO"
+    overrides:
+      ticker: NVDA
+
+# The 95% interval for the accuracy difference: paired resampling of test days.
+interval:
+  level: 0.95
+  n_resamples: 10000
+  seed: 42
+
+# Stop-and-report threshold from the handoff: the headline ticker needs at
+# least this many usable (modelled) days.
+minimum_usable_days: 2500
+
+top_features: 10
+
+outputs:
+  report: docs/analysis/p2-results.md
+  data: docs/analysis/p2-results-data.json
+  scoring_stats: docs/analysis/p2-scoring-stats.json

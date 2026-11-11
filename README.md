@@ -1,5 +1,18 @@
 # Comprehensive Codebase Analysis: Sentiment-Based Stock Prediction System
 
+> **Status, 12 Nov 2026 (P2, PHI-172).** This README predates the rebuild and is
+> rewritten in P5. Since P2 the classification pipeline works differently from
+> what the sections below describe:
+>
+> - Sentiment is scored by **FinBERT only**. VADER, TextBlob, the vendor score,
+>   the "ensemble" average and `sentiment_agreement` are gone.
+> - The data is the **FNSPID** slice (Coca-Cola, `KO`, 2010-01-04 to 2023-12-28),
+>   not Alpha Vantage news and yfinance prices for IBM. See `data/README.md`.
+> - The measured result is in `docs/analysis/p2-results.md`. The result figures
+>   further down this file are not from this code.
+>
+> `PROJECT_CONTEXT.md` describes the project as it is today.
+
 ## Executive Summary
 
 This is a sophisticated multi-layered stock prediction system that combines **sentiment analysis** of financial news with **technical indicators** and **machine learning models** to predict stock price movements. The system has two major components:
@@ -248,25 +261,23 @@ Compare DL-only vs. Ensemble
 
 **Purpose**: Orchestrates the **entire sentiment-based classification pipeline**
 
-**Three Pipeline Steps**:
+**Pipeline Steps** (updated for P2, 12 Nov 2026):
 
-**Step 1: Data Collection** (`step_1_collect_news`)
+**Legacy step: Data Collection** (`step_1_collect_news`)
 
-- Checks API keys
-- Calls `SentimentDataCollector.collect_alpha_vantage_news()`
-- Saves raw news to `sentiment_cache/raw_news_IBM_2020-01-01_2023-12-31.csv`
+- The old Alpha Vantage collector. Nothing in the pipeline reads its output
+  any more, and `run-all` no longer calls it.
 
 **Step 2: Sentiment Analysis** (`step_2_analyze_sentiment`)
 
-- Loads raw news
-- Initializes `SentimentAnalyzer` (VADER + TextBlob + optional FinBERT)
-- Analyzes each article
-- Aggregates to daily sentiment scores
-- Saves to `sentiment_cache/daily_sentiment_IBM_2020-01-01_2023-12-31.csv`
+- Loads the ticker's FNSPID news titles from `data/raw/fnspid/news/`
+- Scores each title with FinBERT, offline from the local cache
+- Aggregates to one row per trading day
+- Saves to `data/processed/daily_sentiment_<TICKER>.csv`
 
 **Step 3: Modeling & Evaluation** (`step_3_train_models`)
 
-- Merges stock data with sentiment data
+- Merges FNSPID prices with the daily sentiment scores
 - Engineers features (technical + sentiment + interactions)
 - **Trains Baseline Model**: Removes all sentiment features, predicts with only technical indicators
 - **Trains Enhanced Model**: Uses full feature set (technical + sentiment)
@@ -276,18 +287,17 @@ Compare DL-only vs. Ensemble
 **Command-Line Interface**:
 
 ```bash
-python main.py collect-news      # Step 1 only
-python main.py analyze-sentiment # Step 2 only
+python main.py analyze-sentiment # Step 2 only (FinBERT scoring)
 python main.py train-models      # Step 3 only
-python main.py run-all           # Full pipeline
+python main.py run-all           # Steps 2 and 3
+python main.py collect-news      # legacy Alpha Vantage collector, unused
 ```
 
 **Workflow**:
 
 ```
-API Keys Check → Collect News → Cache →
-Analyze Sentiment → Daily Aggregation →
-Merge with Stock Data → Feature Engineering →
+FNSPID Titles → FinBERT Scores → Daily Aggregation →
+Merge with FNSPID Prices → Feature Engineering →
 Baseline Model (no sentiment) → Enhanced Model (with sentiment) →
 Performance Comparison → Feature Importance
 ```

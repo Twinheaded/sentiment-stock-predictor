@@ -2,24 +2,30 @@
 COS30018: Sentiment-Based Stock Price Movement Prediction
 Main execution pipeline.
 
-This script consolidates the entire workflow as required by the PDF:
-1.  Data Collection: Fetches news articles.
-2.  Sentiment Analysis: Analyzes news and aggregates daily scores.
-3.  Modeling & Evaluation: Combines sentiment with stock data,
+The classification pipeline (since P2, PHI-172) runs on the FNSPID slice:
+1.  Sentiment Analysis: scores the ticker's FNSPID news titles with FinBERT
+    and aggregates them to one row per trading day.
+2.  Modeling & Evaluation: combines the daily scores with FNSPID prices,
     trains a baseline model (no sentiment) and an enhanced model
     (with sentiment), and compares them.
 
 Usage:
-    - To run the full pipeline:
+    - To run both steps:
       python main.py run-all
 
     - To run individual steps:
-      python main.py collect-news
       python main.py analyze-sentiment
       python main.py train-models
+
+    - Another ticker from the slice (it needs a company_keywords entry):
+      python main.py analyze-sentiment --ticker NVDA
+
+    - `collect-news` is the old Alpha Vantage collector. Nothing in the
+      pipeline reads its output any more.
 """
 
 import argparse
+import json
 import os
 import sys
 import pandas as pd
@@ -35,13 +41,9 @@ for _stream in (sys.stdout, sys.stderr):
 
 # --- Import Project Modules ---
 from src.config.loader import load_config
+from src.config.paths import REPO_ROOT
 from src.sentiment.collector import SentimentDataCollector
-from src.sentiment.analyzer import SentimentAnalyzer
-from src.features.engineering import (
-    StockFeatureEngineer,
-    load_and_merge_data,
-)
-from src.models.classification import StockClassifier
+from src.models.experiment import prepare_data, run_experiment
 
 from dotenv import load_dotenv
 
@@ -102,6 +104,9 @@ def step_1_collect_news(api_key):
     """
     (PDF: Data Collection & Preprocessing)
     Collects raw news articles from Alpha Vantage.
+
+    Legacy since P2 (PHI-172): the pipeline now reads the FNSPID slice, and
+    nothing reads the file this step writes.
     """
     print_header("Step 1: Data Collection")
     os.makedirs(config.NEWS_CACHE_DIR, exist_ok=True)
@@ -126,36 +131,57 @@ def step_1_collect_news(api_key):
 
 # --- Pipeline Step 2: Sentiment Analysis ---
 
-def step_2_analyze_sentiment():
+# Counts and timings from the scoring step, one entry per ticker. Numbers only.
+SCORING_STATS_FILE = REPO_ROOT / "docs" / "analysis" / "p2-scoring-stats.json"
+
+
+def _save_scoring_stats(result, check):
+    """Merge one ticker's scoring result into the committed stats file."""
+    stats = {}
+    if SCORING_STATS_FILE.exists():
+        stats = json.loads(SCORING_STATS_FILE.read_text(encoding="utf-8"))
+    entry = stats.setdefault(result["ticker"], {})
+    if check:
+        entry["repeat_check"] = result["repeat_check"]
+        entry["repeat_check_seconds"] = result["total_seconds"]
+    else:
+        entry.pop("repeat_check", None)
+        entry.pop("repeat_check_seconds", None)
+        entry.update(result)
+    SCORING_STATS_FILE.parent.mkdir(parents=True, exist_ok=True)
+    SCORING_STATS_FILE.write_text(
+        json.dumps(stats, indent=2, sort_keys=True) + "\n", encoding="utf-8")
+
+
+def step_2_analyze_sentiment(check=False):
     """
     (PDF: Sentiment Analysis)
-    Analyzes collected news with VADER, TextBlob, and FinBERT (if enabled).
-    Aggregates sentiment scores to a daily level.
+    Scores the configured ticker's FNSPID news titles with FinBERT (the only
+    scorer) and aggregates them to one row per trading day.
+
+    With check=True nothing is overwritten: the titles are scored again and
+    compared with the saved scores.
     """
-    print_header("Step 2: Sentiment Analysis")
-    if not check_file_exists(config.RAW_NEWS_FILE, "collect-news"):
+    print_header("Step 2: Sentiment Analysis (FinBERT)")
+    # Imported here so `train-models` never loads torch.
+    from src.sentiment.scoring import score_ticker
+
+    try:
+        result = score_ticker(config, check=check)
+    except FileNotFoundError as error:
+        print(f"✗ Error: {error}")
         sys.exit(1)
 
-    news_df = pd.read_csv(config.RAW_NEWS_FILE, parse_dates=["date"])
-    print(f"Loaded {len(news_df)} articles.")
-
-    # Initialize analyzer, including advanced FinBERT model
-    analyzer = SentimentAnalyzer(enable_finbert=config.ENABLE_FINBERT)
-    tools = [t for t, loaded in analyzer.tools_loaded.items() if loaded]
-    print(f"Using sentiment tools: {', '.join(tools)}")
-
-    news_with_sentiment = analyzer.analyze_dataframe(
-        news_df, text_column="title", summary_column="summary"
-    )
-
-    daily_sentiment = analyzer.aggregate_multi_tool_sentiment(
-        news_with_sentiment
-    )
-
-    daily_sentiment.to_csv(config.DAILY_SENTIMENT_FILE, index=False)
-    print(
-        f"✓ Saved {len(daily_sentiment)} days of aggregated sentiment to {config.DAILY_SENTIMENT_FILE}"
-    )
+    articles = result["articles"]
+    print(f"  Titles scored:             {result['scoring']['titles']} "
+          f"({result['scoring']['distinct_titles_scored']} distinct, "
+          f"{result['scoring']['seconds']} s)")
+    print(f"  Same-date repeats:         {articles['same_date_repeats_all_rows']}")
+    print(f"  Counted in the daily file: {articles['counted_in_daily_file']}")
+    print(f"  Trading days / with news:  {articles['trading_days_in_period']} / "
+          f"{articles['days_with_news']}")
+    _save_scoring_stats(result, check)
+    print(f"✓ Scoring stats saved to {SCORING_STATS_FILE}")
 
 
 # --- Pipeline Step 3: Modeling & Evaluation ---
@@ -166,83 +192,49 @@ def step_3_train_models():
     Trains and evaluates the baseline and enhanced classification models.
     """
     print_header("Step 3: Feature Engineering & Modeling")
+    print(f"Ticker {config.TICKER}, {config.START_DATE} to {config.END_DATE}, "
+          f"target: {config.TARGET}, articles: {config.ARTICLE_FILTER}")
+    if not os.path.exists(config.PRICE_FILE):
+        print(f"✗ Error: Required file not found: {config.PRICE_FILE}")
+        print("Build the FNSPID slice first (see data/README.md).")
+        sys.exit(1)
+    print(f"✓ Found required file: {config.PRICE_FILE}")
     if not check_file_exists(config.DAILY_SENTIMENT_FILE, "analyze-sentiment"):
         sys.exit(1)
 
-    # 1. Load and Merge Data
-    os.makedirs(config.STOCK_CACHE_DIR, exist_ok=True)
-    print("Loading and merging stock data with sentiment data...")
-    merged_df = load_and_merge_data(
-        stock_ticker=config.TICKER,
-        start_date=config.START_DATE,
-        end_date=config.END_DATE,
-        stock_cache_file=config.STOCK_DATA_FILE,
-        sentiment_file=config.DAILY_SENTIMENT_FILE,
-    )
-    print(f"✓ Created merged dataset with {len(merged_df)} samples.")
-
-    # 2. Feature Engineering
-    print("Engineering features (technical + sentiment)...")
-    engineer = StockFeatureEngineer(
-        prediction_horizon=config.PREDICTION_HORIZON
-    )
-    data = engineer.prepare_modeling_data(
-        merged_df,
-        test_size=config.TEST_SIZE,
-        validation_size=config.VALIDATION_SIZE,
-        scale=True,
-    )
+    # 1. Load, merge and engineer features
+    print("Loading and merging FNSPID prices with daily sentiment scores...")
+    merged_df, data = prepare_data(config)
+    print(f"✓ Created merged dataset with {len(merged_df)} trading days.")
     print(f"✓ Feature engineering complete.")
     print(f"  Train/Val/Test split: {len(data['X_train'])}/{len(data['X_val'])}/{len(data['X_test'])}")
-    
+
     if len(data['X_train']) < 10 or len(data['X_test']) < 2:
         print(f"✗ Error: Not enough data to train and test a model.")
         print(f"  - Final clean dataset size: {len(data['X_train']) + len(data['X_val']) + len(data['X_test'])} samples")
         print(f"  - Training samples: {len(data['X_train'])}")
         print(f"  - Test samples: {len(data['X_test'])}")
-        print("\nThis is likely because the data source provided too few news articles.")
-        print("Try a different stock ticker or a much longer date range.")
+        print("\nThis is likely because the ticker has too few days with news.")
+        print("Try a different stock ticker or a longer date range.")
         sys.exit(1)
 
-    # 3. Train Baseline Model (No Sentiment)
-    print_header("Training Baseline Model (No Sentiment)")
-    sentiment_features = [
-        f for f in data["feature_names"]
-        if any(s in f.lower() for s in config.SENTIMENT_KEYWORDS)
-    ]
-    print(f"Removing {len(sentiment_features)} sentiment-related features...")
-    baseline_features = [
-        f for f in data["feature_names"] if f not in sentiment_features
-    ]
-    baseline_indices = [
-        i for i, f in enumerate(data["feature_names"]) if f in baseline_features
-    ]
+    print(f"  Test window: {data['dates_test'].iloc[0].date()} to "
+          f"{data['dates_test'].iloc[-1].date()}")
+    up_share = float(data["y_test"].mean())
+    print(f"  Up days in the test window: {up_share * 100:.1f}% "
+          f"(always guessing the more common direction scores "
+          f"{max(up_share, 1 - up_share) * 100:.1f}%)")
 
-    X_train_base = data["X_train"][:, baseline_indices]
-    X_val_base = data["X_val"][:, baseline_indices]
-    X_test_base = data["X_test"][:, baseline_indices]
+    # 2. Train Baseline (No Sentiment) and Enhanced (With Sentiment)
+    print_header("Training Baseline And Enhanced Models")
+    outcome = run_experiment(config, data=data)
+    print(f"\nBaseline uses {len(outcome['baseline_features'])} features; "
+          f"enhanced adds {len(outcome['sentiment_features'])} sentiment features.")
+    baseline_metrics = outcome["baseline"]["metrics"]
+    enhanced_metrics = outcome["enhanced"]["metrics"]
+    enhanced_model = outcome["enhanced"]["model"]
 
-    baseline_model = StockClassifier(model_type=config.MODEL_TYPE)
-    baseline_model.create_model(handle_imbalance=True, **config.MODEL_PARAMS)
-    baseline_model.train(
-        X_train_base, data["y_train"], X_val_base, data["y_val"]
-    )
-    baseline_metrics = baseline_model.evaluate(
-        X_test_base, data["y_test"], set_name="Baseline Test"
-    )
-
-    # 4. Train Enhanced Model (With Sentiment)
-    print_header("Training Enhanced Model (With Sentiment)")
-    enhanced_model = StockClassifier(model_type=config.MODEL_TYPE)
-    enhanced_model.create_model(handle_imbalance=True, **config.MODEL_PARAMS)
-    enhanced_model.train(
-        data["X_train"], data["y_train"], data["X_val"], data["y_val"]
-    )
-    enhanced_metrics = enhanced_model.evaluate(
-        data["X_test"], data["y_test"], set_name="Enhanced Test"
-    )
-
-    # 5. Evaluation & Comparison
+    # 3. Evaluation & Comparison
     print_header("Model Comparison (Sentiment vs. No Sentiment)")
     comparison_df = pd.DataFrame([
         {"Model": "Baseline (No Sentiment)", **baseline_metrics},
@@ -259,11 +251,13 @@ def step_3_train_models():
     print(f"F1 Score Improvement:   {f1_diff:+.4f}")
     print(f"ROC AUC Improvement:  {auc_diff:+.4f}")
 
+    # AUD-019 (left for P3): this threshold is not a statistical test. The
+    # verdict that counts is the rule applied in docs/analysis/p2-results.md.
     if f1_diff > 0.01:
         print("\n✓ Conclusion: Sentiment features significantly IMPROVED performance.")
     else:
         print("\n⚠️ Conclusion: Sentiment features did not show significant improvement.")
-    
+
     print_header("Enhanced Model Feature Importance")
     enhanced_model.get_feature_importance(data["feature_names"], top_n=20)
 
@@ -434,22 +428,39 @@ if __name__ == "__main__":
         ],
         help="The pipeline step to run.",
     )
+    parser.add_argument(
+        "--ticker",
+        help=(
+            "Classification verbs only: use this ticker instead of the one "
+            "in configs/config.yaml."
+        ),
+    )
+    parser.add_argument(
+        "--check",
+        action="store_true",
+        help=(
+            "analyze-sentiment only: score again and compare with the saved "
+            "scores instead of overwriting them."
+        ),
+    )
     args = parser.parse_args()
+
+    if args.ticker:
+        config = load_config("classification", overrides={"ticker": args.ticker})
 
     if args.action == "collect-news":
         api_key = check_api_keys()
         step_1_collect_news(api_key)
 
     elif args.action == "analyze-sentiment":
-        step_2_analyze_sentiment()
+        step_2_analyze_sentiment(check=args.check)
 
     elif args.action == "train-models":
         step_3_train_models()
 
     elif args.action == "run-all":
+        # No collect-news here since P2: the inputs are the FNSPID slice.
         print_header("Running Full Pipeline")
-        api_key = check_api_keys()
-        step_1_collect_news(api_key)
         step_2_analyze_sentiment()
         step_3_train_models()
 

@@ -18,3 +18,13 @@ DATA_PROCESSED = REPO_ROOT / "data" / "processed"
 STOCK_CACHE_DIR = DATA_RAW / "stock_data_cache"
 NEWS_CACHE_DIR = DATA_RAW / "sentiment_cache"
 SEQUENCE_CACHE_DIR = DATA_RAW / "data_cache"
+
+# FNSPID slice (P1, PHI-171): gitignored, rebuilt by tools/fnspid_slice.py.
+FNSPID_NEWS_DIR = DATA_RAW / "fnspid" / "news"
+FNSPID_PRICES_DIR = DATA_RAW / "fnspid" / "prices"
+
+# FinBERT scores (P2, PHI-172).
+# Per-article scores hold article titles, so they stay gitignored.
+ARTICLE_SCORES_DIR = DATA_INTERIM / "finbert_scores"
+# One row per trading day, counts and mean scores only: committed.
+DAILY_SCORES_DIR = DATA_PROCESSED

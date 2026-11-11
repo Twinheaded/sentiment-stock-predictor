@@ -30,19 +30,23 @@ EXPECTED_TYPES = {
         "TICKER": str,
         "START_DATE": str,
         "END_DATE": str,
-        "ENABLE_FINBERT": bool,
-        "PREDICTION_HORIZON": int,
+        "TARGET": str,
+        "ARTICLE_FILTER": str,
+        "FINBERT_MODEL": str,
+        "COMPANY_KEYWORDS": dict,
+        "LAG_DAYS": list,
         "SENTIMENT_KEYWORDS": list,
         "MODEL_TYPE": str,
         "MODEL_PARAMS": dict,
         "TEST_SIZE": float,
         "VALIDATION_SIZE": float,
         # derived in the loader, never serialised
-        "STOCK_CACHE_DIR": _PATH,
-        "NEWS_CACHE_DIR": _PATH,
-        "STOCK_DATA_FILE": str,
-        "RAW_NEWS_FILE": str,
+        "NEWS_FILE": str,
+        "PRICE_FILE": str,
+        "ARTICLE_SCORES_FILE": str,
         "DAILY_SENTIMENT_FILE": str,
+        "NEWS_CACHE_DIR": _PATH,
+        "RAW_NEWS_FILE": str,
     },
     "regression": {
         "TICKER": str,
@@ -115,6 +119,7 @@ def test_config_value_types():
 
     # Element types inside the containers.
     assert all(type(k) is str for k in classification.SENTIMENT_KEYWORDS)
+    assert all(type(n) is int for n in classification.LAG_DAYS)
     assert all(type(c) is str for c in regression.FEATURE_COLUMNS)
     assert all(type(n) is int for n in regression.SARIMA_ORDER)
     assert all(type(n) is int for n in regression.SARIMA_SEASONAL_ORDER)

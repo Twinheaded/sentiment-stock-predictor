@@ -1,0 +1,114 @@
+{
+  "KO": {
+    "articles": {
+      "counted_in_daily_file": 10324,
+      "counted_naming_the_company": 4138,
+      "daily_company_count_total": 4138,
+      "daily_count_total": 10324,
+      "dated_on_or_after_last_trading_day": 0,
+      "days_with_company_news": 1998,
+      "days_with_news": 2995,
+      "feeds_a_day_in_the_period": 10481,
+      "feeds_a_day_outside_the_period": 40,
+      "same_date_repeats_all_rows": 157,
+      "same_date_repeats_in_the_period": 157,
+      "source_rows": 10521,
+      "titles_naming_the_company_all_rows": 4185,
+      "trading_days_in_period": 3521,
+      "unreadable_date": 0
+    },
+    "company_keywords": {
+      "phrases": [
+        "coca-cola",
+        "coca cola",
+        "coke"
+      ],
+      "symbols": [
+        "KO"
+      ]
+    },
+    "daily_file_sha256": "a3a50f747df8e84effd97ae3c0b4d191ab8a1e846b9d53ec223fb01f84a05923",
+    "news_file_sha256": "2cd821206f852126aa4c80cd35da32794ea32b12aadaf740c8d74b9880c47091",
+    "period": [
+      "2010-01-04",
+      "2023-12-28"
+    ],
+    "price_file_sha256": "7592c8323c0333963d5b78a0f7b799f32ac852625f971bef9f225afd602d6e82",
+    "repeat_check": {
+      "daily_file_identical": true,
+      "max_abs_score_difference": 0.0,
+      "rows_compared": 10521,
+      "rows_with_any_difference": 0,
+      "scores_identical": true,
+      "titles_identical": true
+    },
+    "repeat_check_seconds": 172.11,
+    "scoring": {
+      "distinct_titles_per_second": 61.34,
+      "distinct_titles_scored": 9648,
+      "model": "ProsusAI/finbert",
+      "model_revision": "4556d13015211d73dccd3fdd39d39232506f3e43",
+      "seconds": 157.3,
+      "titles": 10521,
+      "torch": "2.13.0+cpu",
+      "torch_threads": 14
+    },
+    "ticker": "KO",
+    "total_seconds": 158.27
+  },
+  "NVDA": {
+    "articles": {
+      "counted_in_daily_file": 11708,
+      "counted_naming_the_company": 4639,
+      "daily_company_count_total": 4639,
+      "daily_count_total": 11708,
+      "dated_on_or_after_last_trading_day": 0,
+      "days_with_company_news": 1284,
+      "days_with_news": 1737,
+      "feeds_a_day_in_the_period": 11862,
+      "feeds_a_day_outside_the_period": 0,
+      "same_date_repeats_all_rows": 154,
+      "same_date_repeats_in_the_period": 154,
+      "source_rows": 11862,
+      "titles_naming_the_company_all_rows": 4677,
+      "trading_days_in_period": 3521,
+      "unreadable_date": 0
+    },
+    "company_keywords": {
+      "phrases": [
+        "nvidia"
+      ],
+      "symbols": [
+        "NVDA"
+      ]
+    },
+    "daily_file_sha256": "e59e533a7bd64d710c6236e9bef1450664c6fedf18ba6c8497b731560f2cec26",
+    "news_file_sha256": "054f0dd425902ee2f11a2613f2a6e16103347719674710ce4b42f8c9164814d6",
+    "period": [
+      "2010-01-04",
+      "2023-12-28"
+    ],
+    "price_file_sha256": "4a19bbb6e3017da7cd39e33329fa82f93513783a069ca2c606a350758083c6a1",
+    "repeat_check": {
+      "daily_file_identical": true,
+      "max_abs_score_difference": 0.0,
+      "rows_compared": 11862,
+      "rows_with_any_difference": 0,
+      "scores_identical": true,
+      "titles_identical": true
+    },
+    "repeat_check_seconds": 255.91,
+    "scoring": {
+      "distinct_titles_per_second": 61.29,
+      "distinct_titles_scored": 10923,
+      "model": "ProsusAI/finbert",
+      "model_revision": "4556d13015211d73dccd3fdd39d39232506f3e43",
+      "seconds": 178.22,
+      "titles": 11862,
+      "torch": "2.13.0+cpu",
+      "torch_threads": 14
+    },
+    "ticker": "NVDA",
+    "total_seconds": 179.19
+  }
+}

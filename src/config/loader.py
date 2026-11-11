@@ -6,11 +6,10 @@ used, so consumers read exactly as they did against the old Python modules.
 
 ORDER MATTERS
 -------------
-``common`` and the requested namespace are merged FIRST; derived values are
-then computed from the MERGED result, never from raw YAML. ``STOCK_DATA_FILE``
-for instance needs ``TICKER``/``END_DATE`` (from common) and ``START_DATE``
-(from the namespace) -- computing it before the merge would read the wrong
-values or none at all.
+``common`` and the requested namespace are merged FIRST, then any overrides
+are applied; derived values are computed last, from the MERGED result, never
+from raw YAML. ``PRICE_FILE`` for instance needs the final ``TICKER`` --
+computing it before the merge or the overrides would point at the wrong file.
 
 Filesystem paths are never serialised: they are built here from
 ``src.config.paths``, so they stay repo-root-anchored rather than CWD-relative.
@@ -21,7 +20,14 @@ from types import SimpleNamespace
 
 import yaml
 
-from src.config.paths import NEWS_CACHE_DIR, REPO_ROOT, STOCK_CACHE_DIR
+from src.config.paths import (
+    ARTICLE_SCORES_DIR,
+    DAILY_SCORES_DIR,
+    FNSPID_NEWS_DIR,
+    FNSPID_PRICES_DIR,
+    NEWS_CACHE_DIR,
+    REPO_ROOT,
+)
 
 CONFIG_FILE = REPO_ROOT / "configs" / "config.yaml"
 
@@ -42,12 +48,16 @@ def _load_raw(config_file=None):
         return yaml.safe_load(handle)
 
 
-def load_config(namespace, config_file=None):
+def load_config(namespace, config_file=None, overrides=None):
     """Return the merged config for `namespace` as an attribute object.
 
     Raises ConfigCollisionError if a key is defined in both `common` and the
     namespace -- silently overriding one would be a behaviour change hiding
     inside a config read.
+
+    `overrides` replaces existing keys for one run (for example
+    ``{"ticker": "NVDA"}`` for a comparison run). It can't add a key: an
+    unknown name raises KeyError, so a typo can't pass silently.
     """
     if namespace not in NAMESPACES:
         raise ValueError(
@@ -66,6 +76,12 @@ def load_config(namespace, config_file=None):
     # 1. merge
     merged = {key.upper(): value for key, value in {**common, **scoped}.items()}
 
+    for key, value in (overrides or {}).items():
+        if key.upper() not in merged:
+            raise KeyError(
+                f"override {key!r} is not a key of the '{namespace}' config")
+        merged[key.upper()] = value
+
     # 2. coerce types YAML cannot express
     for key in _TUPLE_KEYS:
         if key in merged and isinstance(merged[key], list):
@@ -75,13 +91,18 @@ def load_config(namespace, config_file=None):
     if namespace == "classification":
         ticker = merged["TICKER"]
         start, end = merged["START_DATE"], merged["END_DATE"]
-        merged["STOCK_CACHE_DIR"] = STOCK_CACHE_DIR
+        # Inputs: the FNSPID slice (gitignored).
+        merged["NEWS_FILE"] = os.path.join(FNSPID_NEWS_DIR, f"{ticker}.csv")
+        merged["PRICE_FILE"] = os.path.join(FNSPID_PRICES_DIR, f"{ticker}.csv")
+        # Outputs of `analyze-sentiment`.
+        merged["ARTICLE_SCORES_FILE"] = os.path.join(
+            ARTICLE_SCORES_DIR, f"{ticker}.csv")
+        merged["DAILY_SENTIMENT_FILE"] = os.path.join(
+            DAILY_SCORES_DIR, f"daily_sentiment_{ticker}.csv")
+        # Legacy: only the `collect-news` verb (Alpha Vantage) writes here.
+        # Nothing in the pipeline reads it since P2.
         merged["NEWS_CACHE_DIR"] = NEWS_CACHE_DIR
-        merged["STOCK_DATA_FILE"] = os.path.join(
-            STOCK_CACHE_DIR, f"{ticker}_{start}_{end}.csv")
         merged["RAW_NEWS_FILE"] = os.path.join(
             NEWS_CACHE_DIR, f"raw_news_{ticker}_{start}_{end}.csv")
-        merged["DAILY_SENTIMENT_FILE"] = os.path.join(
-            NEWS_CACHE_DIR, f"daily_sentiment_{ticker}_{start}_{end}.csv")
 
     return SimpleNamespace(**merged)

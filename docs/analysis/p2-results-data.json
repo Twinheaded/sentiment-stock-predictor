@@ -1,0 +1,848 @@
+{
+  "run_log": {
+    "command": "./.venv/Scripts/python tools/p2_results.py",
+    "finished": "2026-11-12 02:54 AUS Eastern Daylight Time",
+    "git_commit": "52e969bd34f355769db9dad630635450bcc5ba89",
+    "git_dirty": true,
+    "python": "3.12.10",
+    "seconds": 2.7
+  },
+  "runs": [
+    {
+      "accuracy_difference": {
+        "days_only_baseline_right": 67,
+        "days_only_enhanced_right": 79,
+        "difference": 0.020066889632107024,
+        "high": 0.06020066889632107,
+        "level": 0.95,
+        "low": -0.01839464882943144,
+        "n_days": 598,
+        "n_resamples": 10000,
+        "seed": 42
+      },
+      "baseline": {
+        "accuracy": 0.4882943143812709,
+        "auc": 0.46789729820439674,
+        "confusion": {
+          "fn": 208,
+          "fp": 98,
+          "tn": 205,
+          "tp": 87
+        },
+        "f1": 0.3625,
+        "n_features": 18,
+        "precision": 0.4702702702702703,
+        "predicted_up_share": 0.3093645484949833,
+        "recall": 0.29491525423728815
+      },
+      "changes": "nothing (the config as committed)",
+      "config": {
+        "article_filter": "all",
+        "end_date": "2023-12-28",
+        "lag_days": [
+          1,
+          2,
+          3
+        ],
+        "model_params": {
+          "max_depth": 10,
+          "min_samples_leaf": 5,
+          "n_estimators": 100
+        },
+        "model_random_state": 42,
+        "model_type": "random_forest",
+        "sentiment_keywords": [
+          "sentiment",
+          "news_count"
+        ],
+        "start_date": "2010-01-04",
+        "target": "strict",
+        "test_size": 0.2,
+        "ticker": "KO",
+        "validation_size": 0.1
+      },
+      "enhanced": {
+        "accuracy": 0.5083612040133779,
+        "auc": 0.5103764613749511,
+        "confusion": {
+          "fn": 169,
+          "fp": 125,
+          "tn": 178,
+          "tp": 126
+        },
+        "f1": 0.46153846153846156,
+        "n_features": 28,
+        "precision": 0.50199203187251,
+        "predicted_up_share": 0.4197324414715719,
+        "recall": 0.4271186440677966
+      },
+      "features": {
+        "baseline": [
+          "prev_Open",
+          "prev_High",
+          "prev_Low",
+          "prev_Close",
+          "prev_Volume",
+          "prev_Return",
+          "prev_SMA_10",
+          "prev_EMA_20",
+          "prev_Volatility_10",
+          "prev_Momentum_5",
+          "prev_Price_SMA_Ratio",
+          "prev_RSI_14",
+          "prev_Return_lag_1",
+          "prev_Return_lag_2",
+          "prev_Return_lag_3",
+          "prev_Volatility_10_lag_1",
+          "prev_Volatility_10_lag_2",
+          "prev_Volatility_10_lag_3"
+        ],
+        "sentiment": [
+          "sentiment_score",
+          "news_count",
+          "sentiment_score_lag_1",
+          "sentiment_score_lag_2",
+          "sentiment_score_lag_3",
+          "news_count_lag_1",
+          "news_count_lag_2",
+          "news_count_lag_3",
+          "sentiment_volatility",
+          "sentiment_volume"
+        ]
+      },
+      "id": "headline",
+      "inputs": {
+        "daily_file": "data/processed/daily_sentiment_KO.csv",
+        "daily_file_sha256": "a3a50f747df8e84effd97ae3c0b4d191ab8a1e846b9d53ec223fb01f84a05923",
+        "price_file_sha256": "7592c8323c0333963d5b78a0f7b799f32ac852625f971bef9f225afd602d6e82"
+      },
+      "label": "Headline: KO, strict target, all tagged titles",
+      "majority_direction": "down",
+      "majority_guess_accuracy": 0.5066889632107023,
+      "overrides": {},
+      "row_counts": {
+        "modelling_rows": 2991,
+        "trading_days": 3521,
+        "with_price_features": 3507,
+        "with_target": 3521
+      },
+      "seconds": 0.87,
+      "sentiment_importance_share": 0.32713687260009905,
+      "split": {
+        "test": 598,
+        "test_window": [
+          "2021-06-02",
+          "2023-12-18"
+        ],
+        "train": 2154,
+        "train_window": [
+          "2010-01-25",
+          "2020-04-28"
+        ],
+        "validation": 239,
+        "validation_window": [
+          "2020-04-29",
+          "2021-06-01"
+        ]
+      },
+      "top_features": [
+        {
+          "feature": "prev_RSI_14",
+          "importance": 0.057258206035260974,
+          "is_sentiment": false
+        },
+        {
+          "feature": "sentiment_score_lag_2",
+          "importance": 0.0530453297233059,
+          "is_sentiment": true
+        },
+        {
+          "feature": "prev_Return_lag_3",
+          "importance": 0.047355567532596544,
+          "is_sentiment": false
+        },
+        {
+          "feature": "sentiment_score_lag_3",
+          "importance": 0.0458785157539866,
+          "is_sentiment": true
+        },
+        {
+          "feature": "prev_Return",
+          "importance": 0.04536760698278137,
+          "is_sentiment": false
+        },
+        {
+          "feature": "prev_Momentum_5",
+          "importance": 0.04357739394706276,
+          "is_sentiment": false
+        },
+        {
+          "feature": "prev_Return_lag_2",
+          "importance": 0.04352138768847366,
+          "is_sentiment": false
+        },
+        {
+          "feature": "prev_Price_SMA_Ratio",
+          "importance": 0.04344119740300014,
+          "is_sentiment": false
+        },
+        {
+          "feature": "prev_Volume",
+          "importance": 0.04216790030117583,
+          "is_sentiment": false
+        },
+        {
+          "feature": "prev_Return_lag_1",
+          "importance": 0.04154853018240889,
+          "is_sentiment": false
+        }
+      ],
+      "up_share": {
+        "test": 0.49331103678929766,
+        "train": 0.5241411327762303,
+        "validation": 0.48535564853556484
+      },
+      "verdict": "no measurable effect"
+    },
+    {
+      "accuracy_difference": {
+        "days_only_baseline_right": 71,
+        "days_only_enhanced_right": 68,
+        "difference": -0.005016722408026756,
+        "high": 0.03511705685618729,
+        "level": 0.95,
+        "low": -0.043478260869565216,
+        "n_days": 598,
+        "n_resamples": 10000,
+        "seed": 42
+      },
+      "baseline": {
+        "accuracy": 0.48494983277591974,
+        "auc": 0.4837949190026606,
+        "confusion": {
+          "fn": 249,
+          "fp": 59,
+          "tn": 222,
+          "tp": 68
+        },
+        "f1": 0.3063063063063063,
+        "n_features": 18,
+        "precision": 0.5354330708661418,
+        "predicted_up_share": 0.21237458193979933,
+        "recall": 0.21451104100946372
+      },
+      "changes": "target: close above the previous close, instead of above the day's open",
+      "config": {
+        "article_filter": "all",
+        "end_date": "2023-12-28",
+        "lag_days": [
+          1,
+          2,
+          3
+        ],
+        "model_params": {
+          "max_depth": 10,
+          "min_samples_leaf": 5,
+          "n_estimators": 100
+        },
+        "model_random_state": 42,
+        "model_type": "random_forest",
+        "sentiment_keywords": [
+          "sentiment",
+          "news_count"
+        ],
+        "start_date": "2010-01-04",
+        "target": "loose",
+        "test_size": 0.2,
+        "ticker": "KO",
+        "validation_size": 0.1
+      },
+      "enhanced": {
+        "accuracy": 0.479933110367893,
+        "auc": 0.5033398071331544,
+        "confusion": {
+          "fn": 234,
+          "fp": 77,
+          "tn": 204,
+          "tp": 83
+        },
+        "f1": 0.3480083857442348,
+        "n_features": 28,
+        "precision": 0.51875,
+        "predicted_up_share": 0.26755852842809363,
+        "recall": 0.2618296529968454
+      },
+      "features": {
+        "baseline": [
+          "prev_Open",
+          "prev_High",
+          "prev_Low",
+          "prev_Close",
+          "prev_Volume",
+          "prev_Return",
+          "prev_SMA_10",
+          "prev_EMA_20",
+          "prev_Volatility_10",
+          "prev_Momentum_5",
+          "prev_Price_SMA_Ratio",
+          "prev_RSI_14",
+          "prev_Return_lag_1",
+          "prev_Return_lag_2",
+          "prev_Return_lag_3",
+          "prev_Volatility_10_lag_1",
+          "prev_Volatility_10_lag_2",
+          "prev_Volatility_10_lag_3"
+        ],
+        "sentiment": [
+          "sentiment_score",
+          "news_count",
+          "sentiment_score_lag_1",
+          "sentiment_score_lag_2",
+          "sentiment_score_lag_3",
+          "news_count_lag_1",
+          "news_count_lag_2",
+          "news_count_lag_3",
+          "sentiment_volatility",
+          "sentiment_volume"
+        ]
+      },
+      "id": "loose_target",
+      "inputs": {
+        "daily_file": "data/processed/daily_sentiment_KO.csv",
+        "daily_file_sha256": "a3a50f747df8e84effd97ae3c0b4d191ab8a1e846b9d53ec223fb01f84a05923",
+        "price_file_sha256": "7592c8323c0333963d5b78a0f7b799f32ac852625f971bef9f225afd602d6e82"
+      },
+      "label": "Comparison 1: the loose target",
+      "majority_direction": "up",
+      "majority_guess_accuracy": 0.5301003344481605,
+      "overrides": {
+        "target": "loose"
+      },
+      "row_counts": {
+        "modelling_rows": 2991,
+        "trading_days": 3521,
+        "with_price_features": 3507,
+        "with_target": 3520
+      },
+      "seconds": 0.48,
+      "sentiment_importance_share": 0.32031649113527716,
+      "split": {
+        "test": 598,
+        "test_window": [
+          "2021-06-02",
+          "2023-12-18"
+        ],
+        "train": 2154,
+        "train_window": [
+          "2010-01-25",
+          "2020-04-28"
+        ],
+        "validation": 239,
+        "validation_window": [
+          "2020-04-29",
+          "2021-06-01"
+        ]
+      },
+      "top_features": [
+        {
+          "feature": "prev_Return",
+          "importance": 0.05343348559139875,
+          "is_sentiment": false
+        },
+        {
+          "feature": "sentiment_score_lag_2",
+          "importance": 0.05162708406702067,
+          "is_sentiment": true
+        },
+        {
+          "feature": "prev_Return_lag_2",
+          "importance": 0.04942271383252175,
+          "is_sentiment": false
+        },
+        {
+          "feature": "prev_RSI_14",
+          "importance": 0.045919798253026105,
+          "is_sentiment": false
+        },
+        {
+          "feature": "sentiment_score_lag_3",
+          "importance": 0.04508496231883053,
+          "is_sentiment": true
+        },
+        {
+          "feature": "prev_Return_lag_3",
+          "importance": 0.04157050602522435,
+          "is_sentiment": false
+        },
+        {
+          "feature": "prev_Volume",
+          "importance": 0.04134015207327053,
+          "is_sentiment": false
+        },
+        {
+          "feature": "prev_Volatility_10_lag_3",
+          "importance": 0.041248681963297895,
+          "is_sentiment": false
+        },
+        {
+          "feature": "prev_Volatility_10",
+          "importance": 0.04114928049322169,
+          "is_sentiment": false
+        },
+        {
+          "feature": "prev_Return_lag_1",
+          "importance": 0.04002424549951888,
+          "is_sentiment": false
+        }
+      ],
+      "up_share": {
+        "test": 0.5301003344481605,
+        "train": 0.5143918291550603,
+        "validation": 0.5188284518828452
+      },
+      "verdict": "no measurable effect"
+    },
+    {
+      "accuracy_difference": {
+        "days_only_baseline_right": 42,
+        "days_only_enhanced_right": 54,
+        "difference": 0.03007518796992481,
+        "high": 0.07769423558897243,
+        "level": 0.95,
+        "low": -0.020050125313283207,
+        "n_days": 399,
+        "n_resamples": 10000,
+        "seed": 42
+      },
+      "baseline": {
+        "accuracy": 0.48621553884711777,
+        "auc": 0.49107591754650576,
+        "confusion": {
+          "fn": 103,
+          "fp": 102,
+          "tn": 93,
+          "tp": 101
+        },
+        "f1": 0.4963144963144963,
+        "n_features": 18,
+        "precision": 0.4975369458128079,
+        "predicted_up_share": 0.5087719298245614,
+        "recall": 0.4950980392156863
+      },
+      "changes": "articles: only titles that name the company",
+      "config": {
+        "article_filter": "company",
+        "end_date": "2023-12-28",
+        "lag_days": [
+          1,
+          2,
+          3
+        ],
+        "model_params": {
+          "max_depth": 10,
+          "min_samples_leaf": 5,
+          "n_estimators": 100
+        },
+        "model_random_state": 42,
+        "model_type": "random_forest",
+        "sentiment_keywords": [
+          "sentiment",
+          "news_count"
+        ],
+        "start_date": "2010-01-04",
+        "target": "strict",
+        "test_size": 0.2,
+        "ticker": "KO",
+        "validation_size": 0.1
+      },
+      "enhanced": {
+        "accuracy": 0.5162907268170426,
+        "auc": 0.4976872800402212,
+        "confusion": {
+          "fn": 102,
+          "fp": 91,
+          "tn": 104,
+          "tp": 102
+        },
+        "f1": 0.5138539042821159,
+        "n_features": 28,
+        "precision": 0.5284974093264249,
+        "predicted_up_share": 0.48370927318295737,
+        "recall": 0.5
+      },
+      "features": {
+        "baseline": [
+          "prev_Open",
+          "prev_High",
+          "prev_Low",
+          "prev_Close",
+          "prev_Volume",
+          "prev_Return",
+          "prev_SMA_10",
+          "prev_EMA_20",
+          "prev_Volatility_10",
+          "prev_Momentum_5",
+          "prev_Price_SMA_Ratio",
+          "prev_RSI_14",
+          "prev_Return_lag_1",
+          "prev_Return_lag_2",
+          "prev_Return_lag_3",
+          "prev_Volatility_10_lag_1",
+          "prev_Volatility_10_lag_2",
+          "prev_Volatility_10_lag_3"
+        ],
+        "sentiment": [
+          "sentiment_score",
+          "news_count",
+          "sentiment_score_lag_1",
+          "sentiment_score_lag_2",
+          "sentiment_score_lag_3",
+          "news_count_lag_1",
+          "news_count_lag_2",
+          "news_count_lag_3",
+          "sentiment_volatility",
+          "sentiment_volume"
+        ]
+      },
+      "id": "company_titles",
+      "inputs": {
+        "daily_file": "data/processed/daily_sentiment_KO.csv",
+        "daily_file_sha256": "a3a50f747df8e84effd97ae3c0b4d191ab8a1e846b9d53ec223fb01f84a05923",
+        "price_file_sha256": "7592c8323c0333963d5b78a0f7b799f32ac852625f971bef9f225afd602d6e82"
+      },
+      "label": "Comparison 2: company-naming titles only",
+      "majority_direction": "up",
+      "majority_guess_accuracy": 0.5112781954887218,
+      "overrides": {
+        "article_filter": "company"
+      },
+      "row_counts": {
+        "modelling_rows": 1995,
+        "trading_days": 3521,
+        "with_price_features": 3507,
+        "with_target": 3521
+      },
+      "seconds": 0.45,
+      "sentiment_importance_share": 0.2739255460412689,
+      "split": {
+        "test": 399,
+        "test_window": [
+          "2021-10-13",
+          "2023-12-18"
+        ],
+        "train": 1437,
+        "train_window": [
+          "2010-02-08",
+          "2020-05-29"
+        ],
+        "validation": 159,
+        "validation_window": [
+          "2020-06-01",
+          "2021-10-11"
+        ]
+      },
+      "top_features": [
+        {
+          "feature": "prev_RSI_14",
+          "importance": 0.06706215250756828,
+          "is_sentiment": false
+        },
+        {
+          "feature": "prev_Return_lag_3",
+          "importance": 0.06122315515887673,
+          "is_sentiment": false
+        },
+        {
+          "feature": "prev_Return_lag_1",
+          "importance": 0.05359980366558174,
+          "is_sentiment": false
+        },
+        {
+          "feature": "prev_Return_lag_2",
+          "importance": 0.04969710674318754,
+          "is_sentiment": false
+        },
+        {
+          "feature": "prev_Volume",
+          "importance": 0.04221254671343087,
+          "is_sentiment": false
+        },
+        {
+          "feature": "prev_Return",
+          "importance": 0.042019494251277184,
+          "is_sentiment": false
+        },
+        {
+          "feature": "sentiment_score_lag_2",
+          "importance": 0.04183143304833625,
+          "is_sentiment": true
+        },
+        {
+          "feature": "prev_Volatility_10",
+          "importance": 0.0397183665230978,
+          "is_sentiment": false
+        },
+        {
+          "feature": "prev_Volatility_10_lag_2",
+          "importance": 0.03935180365842802,
+          "is_sentiment": false
+        },
+        {
+          "feature": "sentiment_score_lag_1",
+          "importance": 0.038724462401690835,
+          "is_sentiment": true
+        }
+      ],
+      "up_share": {
+        "test": 0.5112781954887218,
+        "train": 0.5121781489213639,
+        "validation": 0.4339622641509434
+      },
+      "verdict": "no measurable effect"
+    },
+    {
+      "accuracy_difference": {
+        "days_only_baseline_right": 47,
+        "days_only_enhanced_right": 59,
+        "difference": 0.0345821325648415,
+        "high": 0.09221902017291066,
+        "level": 0.95,
+        "low": -0.023054755043227664,
+        "n_days": 347,
+        "n_resamples": 10000,
+        "seed": 42
+      },
+      "baseline": {
+        "accuracy": 0.47262247838616717,
+        "auc": 0.49213046681401107,
+        "confusion": {
+          "fn": 130,
+          "fp": 53,
+          "tn": 105,
+          "tp": 59
+        },
+        "f1": 0.3920265780730897,
+        "n_features": 18,
+        "precision": 0.5267857142857143,
+        "predicted_up_share": 0.3227665706051873,
+        "recall": 0.31216931216931215
+      },
+      "changes": "ticker: NVDA instead of KO",
+      "config": {
+        "article_filter": "all",
+        "end_date": "2023-12-28",
+        "lag_days": [
+          1,
+          2,
+          3
+        ],
+        "model_params": {
+          "max_depth": 10,
+          "min_samples_leaf": 5,
+          "n_estimators": 100
+        },
+        "model_random_state": 42,
+        "model_type": "random_forest",
+        "sentiment_keywords": [
+          "sentiment",
+          "news_count"
+        ],
+        "start_date": "2010-01-04",
+        "target": "strict",
+        "test_size": 0.2,
+        "ticker": "NVDA",
+        "validation_size": 0.1
+      },
+      "enhanced": {
+        "accuracy": 0.5072046109510087,
+        "auc": 0.500569285379412,
+        "confusion": {
+          "fn": 97,
+          "fp": 74,
+          "tn": 84,
+          "tp": 92
+        },
+        "f1": 0.5183098591549296,
+        "n_features": 28,
+        "precision": 0.5542168674698795,
+        "predicted_up_share": 0.4783861671469741,
+        "recall": 0.48677248677248675
+      },
+      "features": {
+        "baseline": [
+          "prev_Open",
+          "prev_High",
+          "prev_Low",
+          "prev_Close",
+          "prev_Volume",
+          "prev_Return",
+          "prev_SMA_10",
+          "prev_EMA_20",
+          "prev_Volatility_10",
+          "prev_Momentum_5",
+          "prev_Price_SMA_Ratio",
+          "prev_RSI_14",
+          "prev_Return_lag_1",
+          "prev_Return_lag_2",
+          "prev_Return_lag_3",
+          "prev_Volatility_10_lag_1",
+          "prev_Volatility_10_lag_2",
+          "prev_Volatility_10_lag_3"
+        ],
+        "sentiment": [
+          "sentiment_score",
+          "news_count",
+          "sentiment_score_lag_1",
+          "sentiment_score_lag_2",
+          "sentiment_score_lag_3",
+          "news_count_lag_1",
+          "news_count_lag_2",
+          "news_count_lag_3",
+          "sentiment_volatility",
+          "sentiment_volume"
+        ]
+      },
+      "id": "nvda",
+      "inputs": {
+        "daily_file": "data/processed/daily_sentiment_NVDA.csv",
+        "daily_file_sha256": "e59e533a7bd64d710c6236e9bef1450664c6fedf18ba6c8497b731560f2cec26",
+        "price_file_sha256": "4a19bbb6e3017da7cd39e33329fa82f93513783a069ca2c606a350758083c6a1"
+      },
+      "label": "Comparison 3: NVDA with the headline settings",
+      "majority_direction": "up",
+      "majority_guess_accuracy": 0.5446685878962536,
+      "overrides": {
+        "ticker": "NVDA"
+      },
+      "row_counts": {
+        "modelling_rows": 1737,
+        "trading_days": 3521,
+        "with_price_features": 3507,
+        "with_target": 3521
+      },
+      "seconds": 0.47,
+      "sentiment_importance_share": 0.2661667861315767,
+      "split": {
+        "test": 347,
+        "test_window": [
+          "2022-08-03",
+          "2023-12-18"
+        ],
+        "train": 1251,
+        "train_window": [
+          "2011-03-04",
+          "2022-01-11"
+        ],
+        "validation": 139,
+        "validation_window": [
+          "2022-01-12",
+          "2022-08-02"
+        ]
+      },
+      "top_features": [
+        {
+          "feature": "prev_Return_lag_2",
+          "importance": 0.05302996415044178,
+          "is_sentiment": false
+        },
+        {
+          "feature": "prev_Return",
+          "importance": 0.050267951546850584,
+          "is_sentiment": false
+        },
+        {
+          "feature": "prev_Return_lag_1",
+          "importance": 0.049558867647639324,
+          "is_sentiment": false
+        },
+        {
+          "feature": "prev_Volatility_10_lag_3",
+          "importance": 0.04787530601681603,
+          "is_sentiment": false
+        },
+        {
+          "feature": "prev_Return_lag_3",
+          "importance": 0.04764859641043879,
+          "is_sentiment": false
+        },
+        {
+          "feature": "prev_Volatility_10_lag_2",
+          "importance": 0.04631836827459618,
+          "is_sentiment": false
+        },
+        {
+          "feature": "sentiment_score",
+          "importance": 0.04469204334692517,
+          "is_sentiment": true
+        },
+        {
+          "feature": "prev_Volatility_10_lag_1",
+          "importance": 0.043610707266351724,
+          "is_sentiment": false
+        },
+        {
+          "feature": "prev_RSI_14",
+          "importance": 0.04338507155467023,
+          "is_sentiment": false
+        },
+        {
+          "feature": "prev_Price_SMA_Ratio",
+          "importance": 0.0417624035395418,
+          "is_sentiment": false
+        }
+      ],
+      "up_share": {
+        "test": 0.5446685878962536,
+        "train": 0.49720223820943243,
+        "validation": 0.4748201438848921
+      },
+      "verdict": "no measurable effect"
+    }
+  ],
+  "settings": {
+    "interval": {
+      "level": 0.95,
+      "n_resamples": 10000,
+      "seed": 42
+    },
+    "minimum_usable_days": 2500,
+    "outputs": {
+      "data": "docs/analysis/p2-results-data.json",
+      "report": "docs/analysis/p2-results.md",
+      "scoring_stats": "docs/analysis/p2-scoring-stats.json"
+    },
+    "runs": [
+      {
+        "changes": "nothing (the config as committed)",
+        "id": "headline",
+        "label": "Headline: KO, strict target, all tagged titles",
+        "overrides": {}
+      },
+      {
+        "changes": "target: close above the previous close, instead of above the day's open",
+        "id": "loose_target",
+        "label": "Comparison 1: the loose target",
+        "overrides": {
+          "target": "loose"
+        }
+      },
+      {
+        "changes": "articles: only titles that name the company",
+        "id": "company_titles",
+        "label": "Comparison 2: company-naming titles only",
+        "overrides": {
+          "article_filter": "company"
+        }
+      },
+      {
+        "changes": "ticker: NVDA instead of KO",
+        "id": "nvda",
+        "label": "Comparison 3: NVDA with the headline settings",
+        "overrides": {
+          "ticker": "NVDA"
+        }
+      }
+    ],
+    "top_features": 10
+  }
+}

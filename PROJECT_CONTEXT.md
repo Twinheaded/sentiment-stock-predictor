@@ -10,8 +10,16 @@ and the M3a records (PHI-76). Refresh this file when a milestone closes.
 PHI-166 review are applied (§3 split, §4 machine row). P1 changed no pipeline code, so
 §5 to §7 stand as written.
 
-Everything here was observed on this laptop on 8 Nov 2026 unless marked *estimate*.
-File references are `path:line` at `2b3f24d`.
+**Updated 12 Nov 2026 by P2 (PHI-172, FinBERT-only sentiment on the FNSPID slice):** the
+classification pipeline changed. It now models KO on FNSPID data with FinBERT as the only
+scorer. §1 to §3 describe the new pipeline, §5 has a P2 status block, and §6 to §11 are
+updated where P2 changed a status. The regression pipeline is untouched.
+The measured result: **no measurable effect of sentiment** (`docs/analysis/p2-results.md`).
+
+Everything here was observed on this laptop on 8 Nov 2026 unless marked *estimate* or
+dated otherwise. File references are `path:line` at `2b3f24d` unless a line says P2;
+P2 moved lines in `main.py` and rewrote `src/features/engineering.py` and
+`src/sentiment/analyzer.py`.
 
 ---
 
@@ -20,9 +28,11 @@ File references are `path:line` at `2b3f24d`.
 A COS30018 coursework repo being rebuilt into an honest, reproducible portfolio project.
 It holds two independent pipelines behind one CLI:
 
-1. **Classification (the headline).** Does daily news sentiment help predict whether IBM
-   closes up or down the next trading day? A *baseline* random forest trained without
-   sentiment features is compared with an *enhanced* one trained with them.
+1. **Classification (the headline).** Does daily news sentiment help predict whether
+   Coca-Cola (KO) closes above its open on a trading day? News titles from the FNSPID
+   dataset (2010–2023) are scored by FinBERT. A *baseline* random forest trained without
+   sentiment features is compared with an *enhanced* one trained with them. (Until P2
+   this was IBM on 181 days of Alpha Vantage news.)
 2. **Regression.** A GRU/LSTM sequence model forecasts IBM's next 5 closing prices from
    60-day windows, optionally corrected by a SARIMA model fitted to its residuals.
    It uses no sentiment data.
@@ -35,7 +45,9 @@ It holds two independent pipelines behind one CLI:
 4. The README reports real, reproducible results.
 5. Every claim the CV and portfolio site make about the project is true.
 
-Status against that definition today: **none of the five holds yet** (see §5, §7 and §11).
+Status against that definition (12 Nov 2026): **#3 now holds for classification** (598
+test days, reported in `docs/analysis/p2-results.md`). The other four don't yet
+(see §5, §7 and §11).
 
 ---
 
@@ -51,26 +63,30 @@ py -3.12 -m venv .venv
 ```
 
 ```bash
-./.venv/Scripts/python -m pytest          # 32 tests (7 pipeline + 25 slice tool); one needs internet (yfinance)
+./.venv/Scripts/python -m pytest          # 67 tests; one needs internet (yfinance), some need the local FNSPID slice
 ./.venv/Scripts/python main.py --help
 ```
 
 | Verb | What it does | Needs |
 |---|---|---|
-| `collect-news` | Alpha Vantage news → `raw_news_*.csv` | `ALPHA_VANTAGE_API_KEY` (key revoked, so this exits 1) |
-| `analyze-sentiment` | VADER + TextBlob + FinBERT scores → `daily_sentiment_*.csv` | the raw news CSV (gitignored, on this laptop only) and FinBERT (HF cache or download) |
-| `train-models` | merge prices + daily sentiment, train baseline vs enhanced RF, print metrics | committed daily sentiment CSV; price cache or internet |
-| `run-all` | the three steps above | API key |
+| `analyze-sentiment` | FinBERT scores every FNSPID title for the ticker → per-article scores (gitignored) and `data/processed/daily_sentiment_<TICKER>.csv` (committed). `--check` scores again and compares instead of writing | the FNSPID slice (`data/raw/fnspid/news/` and `prices/`, gitignored) and FinBERT in the local HF cache (it never downloads) |
+| `train-models` | merge FNSPID prices + daily scores, train baseline vs enhanced RF, print metrics | the committed daily score file and `data/raw/fnspid/prices/<TICKER>.csv` (gitignored; rebuild per `data/README.md`) |
+| `run-all` | `analyze-sentiment`, then `train-models` | both of the above |
+| `collect-news` | **Legacy.** Alpha Vantage news → `raw_news_*.csv`. Nothing reads its output since P2 | `ALPHA_VANTAGE_API_KEY` (key revoked, so this exits 1) |
 | `regression-predict` | train GRU, plot backtest + 5-day forecast | price cache or internet |
 | `regression-test` | run the `experiments` sweep (one entry) | same |
 | `regression-ensemble` | GRU + SARIMA on residuals, plot | same |
 
+The classification verbs take `--ticker NVDA` to use another ticker than the config's.
+The four result runs and the report come from `./.venv/Scripts/python tools/p2_results.py`.
+
 Headless runs: set `MPLBACKEND=Agg` (plots call `plt.show()` and are never saved).
 `PYTHONUTF8=1` is no longer needed; `main.py:30-34` forces UTF-8 output.
 
-**Caution.** `analyze-sentiment` overwrites `data/raw/sentiment_cache/daily_sentiment_IBM_2023-01-01_2023-12-31.csv`,
-which is a **tracked** file. Running the documented pipeline therefore dirties `git status`.
-This audit ran that verb in a throwaway copy of the repo for that reason.
+**Caution.** `analyze-sentiment` rewrites two **tracked** files. The daily score file
+comes out byte-identical on this laptop (checked twice per ticker in P2), so it doesn't
+dirty `git status`. `docs/analysis/p2-scoring-stats.json` does, because it records the
+run's timings. `tools/harness.py` itself must be run with `PYTHONUTF8=1`.
 
 ---
 
@@ -80,17 +96,24 @@ This audit ran that verb in a throwaway copy of the repo for that reason.
 configs/config.yaml ──► src/config/loader.py (load_config("classification"|"regression"))
                         src/config/paths.py  (repo-root-anchored data paths)
 
-CLASSIFICATION
- Alpha Vantage API ──► src/sentiment/collector.py ──► data/raw/sentiment_cache/raw_news_*.csv   (gitignored)
-                                                       │
- FinBERT/VADER/TextBlob ◄── src/sentiment/analyzer.py ◄┘
-                            └──► daily_sentiment_*.csv (tracked; 4 files)
- yfinance or price cache ──► src/features/engineering.py: load_and_merge_data (inner join on date)
+CLASSIFICATION (since P2, PHI-172)
+ data/raw/fnspid/news/<TICKER>.csv (gitignored) ──► src/sentiment/scoring.py: score_ticker
+      titles only ──► src/sentiment/analyzer.py: FinBERT, score = P(positive) − P(negative)
+                  ──► src/sentiment/daily.py: same-date repeats once; day rule; daily means
+                  ──► data/interim/finbert_scores/<TICKER>.csv        (per article, gitignored)
+                  ──► data/processed/daily_sentiment_<TICKER>.csv     (per trading day, tracked)
+ data/raw/fnspid/prices/<TICKER>.csv ──► src/features/engineering.py: load_and_merge_data
+                                 (every trading day 2010-01-04 → 2023-12-28, left join)
                             └──► StockFeatureEngineer.prepare_modeling_data
-                                 target → indicators → interactions → lags → dropna
+                                 targets (strict + loose) → prev_* price features → sentiment lags
+                                 and interactions → days with news only
                                  → chronological split, nominally 72/8/20 → RobustScaler fit on train only
-                            └──► src/models/classification.py: StockClassifier (RF default)
-                            └──► main.py: baseline (18 features) vs enhanced (35) → stdout
+                            └──► src/models/experiment.py: run_experiment
+                                 src/models/classification.py: StockClassifier (RF default)
+                            └──► main.py: baseline (18 features) vs enhanced (28) → stdout
+                            └──► tools/p2_results.py: 4 runs + src/evaluation/comparison.py
+                                 (paired interval, verdict rule) → docs/analysis/p2-results.md
+ (legacy, unused: Alpha Vantage API ──► src/sentiment/collector.py ──► raw_news_*.csv)
 
 REGRESSION
  yfinance or data/raw/data_cache ──► src/data/loader.py: load_and_process_data
@@ -104,26 +127,45 @@ REGRESSION
 - One CLI, seven verbs: `main.py:415-463`. TensorFlow is imported lazily inside the
   regression handlers, so the classification verbs don't load it.
 - One config file with three sections (`common`, `classification`, `regression`).
-  The two start dates differ on purpose (`configs/config.yaml:33-41`): classification is
-  bounded by the sentiment window, regression wants four years of prices.
-- Data layout: `data/raw/` (caches), `data/interim/` and `data/processed/` (empty).
-  Only the four `daily_sentiment_*.csv` files are tracked (`.gitignore:39-40`).
-  Price caches are gitignored (`.gitignore:27-28`).
-- The ensemble sentiment is the mean of **four** scorers: VADER, TextBlob, FinBERT and
-  Alpha Vantage's own score (`src/sentiment/analyzer.py:342-354`).
-- The split takes 20% for test, then 10% of the rest for validation
-  (`src/features/engineering.py:272-273` and `:310-313`; `test_size: 0.2` in
-  `configs/config.yaml`). On today's 118 clean rows that is 86 train / 9 val / 23 test.
-- Test and tool code: `tests/` (32 tests: 7 for the pipelines, 25 for the slice tool),
+  `common` is empty since P2: `ticker` and `end_date` moved into each section, because
+  classification is KO on 2010-01-04 → 2023-12-28 and regression is IBM on
+  2020-01-01 → 2023-12-31. `load_config(namespace, overrides={...})` changes one key
+  for one run (the comparison runs and `--ticker` use it).
+- Data layout: `data/raw/` (caches and the FNSPID slice), `data/interim/finbert_scores/`
+  (per-article scores, gitignored), `data/processed/` (the two daily score files, tracked).
+  The four old `data/raw/sentiment_cache/daily_sentiment_*.csv` files are still tracked
+  but nothing reads them. Price files are gitignored.
+- **Sentiment is FinBERT only** (`src/sentiment/analyzer.py`). VADER, TextBlob, the vendor
+  score, the "ensemble" mean and its spread were removed in P2. `vaderSentiment`,
+  `textblob` and `nltk` are still in `requirements.txt` but no code imports them.
+- **The day rule** (`src/sentiment/daily.py`): an article feeds the first trading day
+  strictly after its date, so weekend and holiday articles feed the next open day and
+  nothing dated T is used for T.
+- **Targets** (`StockFeatureEngineer.add_targets`): strict = T closes above T's open;
+  loose = T closes above the previous close. A row with no computable target is dropped,
+  never labelled.
+- **Features, 28:** 18 price features, all as of the previous close and named `prev_*`
+  (`prev_Open`, `prev_High`, `prev_Low`, `prev_Close`, `prev_Volume`, `prev_Return`,
+  `prev_SMA_10`, `prev_EMA_20`, `prev_Volatility_10`, `prev_Momentum_5`,
+  `prev_Price_SMA_Ratio`, `prev_RSI_14`, and lags 1–3 of `prev_Return` and
+  `prev_Volatility_10`), plus 10 sentiment features (`sentiment_score`, `news_count`,
+  lags 1–3 of each in trading days, `sentiment_volatility`, `sentiment_volume`).
+  A lag on a no-news day is 0 with a count of 0. The baseline is the 18.
+- The split takes 20% for test, then 10% of the rest for validation (`test_size: 0.2`,
+  `validation_size: 0.1` in `configs/config.yaml`). On KO's 2,991 modelled days that is
+  2,154 train / 239 val / 598 test.
+- Test and tool code: `tests/` (67 tests: 7 older pipeline tests, 25 for the slice tool,
+  35 for the P2 rules in `tests/test_p2_pipeline.py`),
   `tools/harness.py` (M3a behaviour snapshot and compare),
   `tools/analyse_sentiment_change.py` (produced `docs/analysis/finbert-vs-ensemble.md`).
-- FNSPID tools (P1, PHI-171), not wired into either pipeline yet:
+- FNSPID tools (P1, PHI-171). They build the slice the classification pipeline reads:
   `tools/fnspid_slice.py` (download, hash check, the one pass over the news file, price
   extraction), `tools/fnspid_coverage.py` (the coverage tables) and their settings in
   `tools/fnspid_slice.yaml`. The slice lives in `data/raw/fnspid/` (gitignored);
   `data/README.md` records its source, licence, hashes and how to rebuild it.
 - Snapshots: `.baseline/` (gitignored). M3a's Phase 0 is `run1`/`run2`, its close-out is
-  `p5`. This audit added `phi166` (8 Nov 2026, `.venv`).
+  `p5`. This audit added `phi166` (8 Nov 2026, `.venv`). P1 added `phi171`. P2 added
+  `phi172`, the first classification baseline on FNSPID data.
 
 ---
 
@@ -161,7 +203,8 @@ Every command ran once on `.venv` with `MPLBACKEND=Agg PYTHONUTF8=1`.
 | `tools/harness.py capture .baseline/phi166` | 0 | 54.1 s | captured |
 | `train-models` in a clean `git archive HEAD` export | 0 | 7.2 s | **differs**: downloads live prices; baseline AUC 0.2917 instead of 0.3000 (see NEW-02) |
 
-**Classification result (IBM, cached data):**
+**Classification result before P2 (IBM, cached Alpha Vantage data; historical, the code
+that produced it was replaced on 12 Nov 2026):**
 
 ```
 stock 250 rows ∩ sentiment 181 rows = 151 merged → 118 clean → 86 train / 9 val / 23 test
@@ -186,6 +229,41 @@ Both AUCs are below 0.5. On 23 test samples none of these differences is meaning
 
 **Verdict:** the rebuilt `.venv` reproduces M3a exactly. Nothing has drifted since August.
 
+### P2 status (12 Nov 2026, PHI-172)
+
+| Run | Result |
+|---|---|
+| `pytest` | `67 passed, 2 warnings in 15.06s` |
+| `main.py analyze-sentiment` (KO) | 10,521 titles (9,648 distinct) scored in 157 s; 3,521 trading days written, 2,995 with news |
+| `main.py analyze-sentiment --ticker NVDA` | 11,862 titles (10,923 distinct) in 178 s; 1,737 days with news |
+| `analyze-sentiment --check` (both tickers) | second run identical to the first for both: largest score difference 0.0 over 22,383 titles, daily files byte-identical |
+| `main.py train-models` | exit 0; KO, 2,154 / 239 / 598 |
+| `tools/p2_results.py` | four runs, all "no measurable effect" |
+| `tools/harness.py capture .baseline/phi172` | captured (run with `PYTHONUTF8=1`) |
+| `compare .baseline/phi171 .baseline/phi172` | all 6 regression data artifacts and both exit codes identical; every classification artifact differs, as intended |
+
+**Classification result (KO, FNSPID, strict target, all tagged titles: the pre-declared headline):**
+
+```
+3,521 trading days → 3,507 with price features → 2,991 with news → 2,154 train / 239 val / 598 test
+Test window 2021-06-02 → 2023-12-18; up days 49.3%; always guessing "down" scores 50.7%
+Baseline (18 features):  Acc 0.4883  Prec 0.4703  Rec 0.2949  F1 0.3625  AUC 0.4679  (TN 205 FP 98 FN 208 TP 87)
+Enhanced (28 features):  Acc 0.5084  Prec 0.5020  Rec 0.4271  F1 0.4615  AUC 0.5104  (TN 178 FP 125 FN 169 TP 126)
+Accuracy difference +2.0 points, 95% interval −1.8 to +6.0 (10,000 paired resamples, seed 42)
+Verdict by the PHI-172 rule: no measurable effect
+```
+
+| Run | Test days | Majority guess | Baseline | Enhanced | Difference (95% interval) |
+|---|---|---|---|---|---|
+| Headline (KO, strict, all titles) | 598 | 50.7% | 48.8% | 50.8% | +2.0 (−1.8 to +6.0) |
+| Loose target | 598 | 53.0% | 48.5% | 48.0% | −0.5 (−4.3 to +3.5) |
+| Company-naming titles | 399 | 51.1% | 48.6% | 51.6% | +3.0 (−2.0 to +7.8) |
+| NVDA | 347 | 54.5% | 47.3% | 50.7% | +3.5 (−2.3 to +9.2) |
+
+The price-only baseline is below the majority guess in all four runs. `train-models`
+still prints "significantly IMPROVED" for the headline (AUD-019, left for P3); the
+verdict that counts is the rule above.
+
 ---
 
 ## 6. July audit findings: status
@@ -207,31 +285,32 @@ Fixed = the defect is gone. Open = still present. Obsolete = the code it lived i
 | AUD-011 unpinned deps, dead `venv/` | Med | **Fixed** | 101/101 lines pinned `==`; freeze diff empty; no `venv/` or `phil_venv/` on disk |
 | AUD-012 missing key template | Med | **Fixed** | replaced by `.env.example`; `main.py:79-83` points to it |
 | AUD-013 unused key imports | Med | **Fixed** | `grep "FINNHUB\|NEWSAPI" main.py` → none |
-| AUD-014 `cm.ravel()` assumes 2×2 | Low | **Open** | `src/models/classification.py:238-239`; probe with single-class truth and predictions → `ValueError: not enough values to unpack (expected 4, got 1)` |
+| AUD-014 `cm.ravel()` assumes 2×2 | Low | **Open** (P3) | `src/models/classification.py:238-239`; probe with single-class truth and predictions → `ValueError: not enough values to unpack (expected 4, got 1)` |
 | AUD-015 XGBoost early stopping not set | Low | **Open** | `src/models/classification.py:161-167` passes `eval_set` but no `early_stopping_rounds` anywhere (path unused by config) |
-| AUD-016 RF params splatted into every model | Low | **Open** | `main.py:226,237`; probe `model_type="logistic"` → `TypeError: LogisticRegression.__init__() got an unexpected keyword argument 'n_estimators'` |
+| AUD-016 RF params splatted into every model | Low | **Open** (P3) | `main.py:226,237` (since P2: `src/models/experiment.py`, `create_model(**cfg.MODEL_PARAMS)`); probe `model_type="logistic"` → `TypeError: LogisticRegression.__init__() got an unexpected keyword argument 'n_estimators'` |
 | AUD-017 forecast dates on weekends | Low | **Open** | `src/evaluation/visualization.py:52,126` use `timedelta(days=x)` |
 | AUD-018 blanket warning suppression | Low | **Fixed** | no `filterwarnings` call left; explanation at `main.py:54-58` |
-| AUD-019 "significantly IMPROVED" | Low | **Open** | `main.py:262-263`; printed again today on 23 samples |
+| AUD-019 "significantly IMPROVED" | Low | **Open** (P3) | `main.py:262-263` on 8 Nov. Still printed after P2, for KO's headline run, where the pre-declared rule says "no measurable effect" |
 | AUD-020 duplicate price cache | Low | **Fixed** | `find` → one `IBM_2020-01-01_2023-12-31.csv`, under `data/raw/data_cache/` |
-| AUD-021 Alpha Vantage truncation | Med | **Open** | daily rows/coverage: IBM-2023 181 (2023-05-17→12-31), IBM-2024 248, KO-"2018–2023" 83 (2023-10-09→12-31), KO-2023–2024 155 (2024-07-23→12-31) |
+| AUD-021 Alpha Vantage truncation | Med | **Superseded by P2** (the pipeline no longer reads this data; KO now has 598 test days) | daily rows/coverage: IBM-2023 181 (2023-05-17→12-31), IBM-2024 248, KO-"2018–2023" 83 (2023-10-09→12-31), KO-2023–2024 155 (2024-07-23→12-31) |
 | AUD-022 Keras `input_shape` | Low | **Open** | `src/models/regression.py:34,36,38`; warning printed by all three regression verbs today |
 
-Totals: **11 fixed, 1 obsolete, 10 open** (AUD-002, 004, 008, 014, 015, 016, 017, 019, 021, 022).
+Totals on 8 Nov: 11 fixed, 1 obsolete, 10 open. **After P2: 11 fixed, 1 obsolete,
+1 superseded (AUD-021), 9 open** (AUD-002, 004, 008, 014, 015, 016, 017, 019, 022).
 
 ### New findings from this refresh
 
 | ID | Sev | Finding | Evidence |
 |---|---|---|---|
-| NEW-01 | Med | **The last row gets a made-up label.** Its next close is NaN, `NaN > 0` is False, so it's labelled "down" and kept. It is the last of the 23 test samples. | `src/features/engineering.py:116-121`; probe: 2023-12-29, `future_close` NaN, `target` 0; `y_test[-1] = 0` |
-| NEW-02 | High | **A fresh clone can't reproduce the numbers.** Price caches are gitignored, so a clone downloads from yfinance, which now returns dividend-adjusted prices ~2.5% lower than the 2025 cache (volume identical). Baseline AUC becomes 0.2917 instead of 0.3000. | `.gitignore:27-28`; clean-export run; max relative price difference 0.0253. Breaks shipped #1 and M3a's "clone and run to identical numbers" |
-| NEW-03 | Low | The inner join skips days. Indicators and lags are computed over joined rows, not trading days, and 6 of 150 "next-day" targets span 2 trading days. 30 of 181 sentiment days (weekends/holidays) are dropped, not rolled forward. | `src/features/engineering.py:79-85,140-145`; gap counts {1: 144, 2: 6} |
+| NEW-01 | Med | **Fixed in P2** (targets are computed for day T from T's own prices; a row with no target is dropped; `tests/test_p2_pipeline.py`). *As found:* **The last row gets a made-up label.** Its next close is NaN, `NaN > 0` is False, so it's labelled "down" and kept. It is the last of the 23 test samples. | `src/features/engineering.py:116-121`; probe: 2023-12-29, `future_close` NaN, `target` 0; `y_test[-1] = 0` |
+| NEW-02 | High | **Changed by P2, still open.** Classification no longer uses yfinance, so its numbers no longer drift. But FNSPID prices are gitignored, so a clone must rebuild them (a 590 MB download, `data/README.md`) before `train-models` runs. Regression is as found. *As found:* **A fresh clone can't reproduce the numbers.** Price caches are gitignored, so a clone downloads from yfinance, which now returns dividend-adjusted prices ~2.5% lower than the 2025 cache (volume identical). Baseline AUC becomes 0.2917 instead of 0.3000. | `.gitignore:27-28`; clean-export run; max relative price difference 0.0253. Breaks shipped #1 and M3a's "clone and run to identical numbers" |
+| NEW-03 | Low | **Fixed in P2** (every trading day is kept; lags and indicators count trading days; weekend and holiday articles feed the next trading day). *As found:* The inner join skips days. Indicators and lags are computed over joined rows, not trading days, and 6 of 150 "next-day" targets span 2 trading days. 30 of 181 sentiment days (weekends/holidays) are dropped, not rolled forward. | `src/features/engineering.py:79-85,140-145`; gap counts {1: 144, 2: 6} |
 | NEW-04 | Med | No run is logged and no plot is saved. Metrics go to stdout only; plots call `plt.show()` with no `savefig`. There is nothing on disk for the README to cite. | `src/evaluation/visualization.py:77,172`; no writes under `artifacts/` |
 | NEW-05 | Med | Regression reports only MinMax-scaled metrics, and `regression-test` labels test-set metrics as "validation". No dollar-scale test metric exists. | `main.py:388-393` |
 | NEW-06 | Low | TensorFlow training is unseeded. Early stopping landed on epoch 13 today (July: 17; M3a: 20 vs 10). | today's logs |
-| NEW-07 | Low | `analyze-sentiment` overwrites a tracked file, so following the docs dirties the repo. | `src/config/loader.py:84-85` + `.gitignore:40` |
-| NEW-08 | Low | `relevance_score` is collected and never used; 57.6% of IBM-2023 articles score below 0.10 relevance. | `src/sentiment/collector.py:139`; `docs/analysis/finbert-vs-ensemble.md` |
-| NEW-09 | Low | `test_data_processor` needs live internet (yfinance), so the suite fails offline. | `tests/test_data_processor.py:18-25` |
+| NEW-07 | Low | **Changed by P2.** The daily file is rewritten byte-identically; `docs/analysis/p2-scoring-stats.json` (timings) is what dirties the repo now. *As found:* `analyze-sentiment` overwrites a tracked file, so following the docs dirties the repo. | `src/config/loader.py:84-85` + `.gitignore:40` |
+| NEW-08 | Low | **Obsolete after P2** (the collector is unused). *As found:* `relevance_score` is collected and never used; 57.6% of IBM-2023 articles score below 0.10 relevance. | `src/sentiment/collector.py:139`; `docs/analysis/finbert-vs-ensemble.md` |
+| NEW-09 | Low | `test_data_processor` needs live internet (yfinance), so the suite fails offline. Since P2, `test_entrypoint_survives_piped_output` also needs the local FNSPID price file, and one FinBERT test skips when the model isn't cached. | `tests/test_data_processor.py:18-25` |
 | NEW-10 | Info | The repo is private, but the CV calls it a "public portfolio project". | `gh repo view` → `PRIVATE` |
 | NEW-11 | Info | Global rules not yet applied here: no run log (git SHA, data hash, seed), no `set_seed()`, no `DECISIONS_LOG.md`. (`data/README.md` was added by P1, 11 Nov.) | file listing |
 
@@ -244,6 +323,10 @@ Sources: CV `philsanjaya-dev/public/resume.pdf` (6 Nov 2026) and case study
 **Supported** = this repo shows it today. **Not yet** = planned but not done.
 **Contradicted** = this repo shows something different.
 
+**P2 note (12 Nov 2026):** the classification pipeline was replaced, so every claim about
+its numbers, features and scorers now describes code that no longer exists. Rows changed
+by P2 say so. The CV and case study still need rewording from P5's numbers (P6).
+
 ### CV
 
 | # | Claim | Status | Evidence |
@@ -255,29 +338,29 @@ Sources: CV `philsanjaya-dev/public/resume.pdf` (6 Nov 2026) and case study
 | C5 | src/ layout, one YAML config, one CLI | Supported | `src/`, `configs/config.yaml`, `main.py:415-463` |
 | C6 | "repaired the test suite" | Supported | 7 passed (was 0 collected) |
 | C7 | "proved every deterministic artifact bit-identical before and after refactoring" | Supported | PHI-76 close-out; reconfirmed today: 27 identical vs `p5` |
-| C8 | "adding sentiment features lifted classification F1 from 0.22 to 0.57 on 35 features" | **Contradicted** | this repo gives F1 0.3810 → 0.5185 (35 features is right). 0.22 → 0.57 comes from the submitted 2025 report's run, which today's code and data don't reproduce. NEW-01 also affects one test label. |
-| C9 | "leakage fix and migration to the FNSPID dataset in progress" | **Not yet** | PHI-77 and PHI-78 are Backlog; no leakage-fix or FNSPID code exists |
+| C8 | "adding sentiment features lifted classification F1 from 0.22 to 0.57 on 35 features" | **Contradicted** | *After P2:* KO on FNSPID gives F1 0.3625 → 0.4615 on 28 features, and by the pre-declared rule sentiment has no measurable effect. *On 8 Nov:* this repo gave F1 0.3810 → 0.5185 (35 features was right). 0.22 → 0.57 comes from the submitted 2025 report's run, which today's code and data don't reproduce. NEW-01 also affects one test label. |
+| C9 | "leakage fix and migration to the FNSPID dataset in progress" | **Partly** (P2) | the classification pipeline runs on FNSPID (P1, P2). The regression leakage fix is P3 and not started |
 | C10 | Summary: ML pipelines "built and audited … with a focus on reproducibility and honest evaluation" | **Not yet** (for this project) | the audit is real, but the README still carries fabricated results and a clone doesn't reproduce (AUD-002, NEW-02) |
 
 ### Case study
 
 | # | Claim | Status | Evidence |
 |---|---|---|---|
-| S1 | F1 baseline → enhanced 0.2222 → 0.5714 | **Contradicted** | today: 0.3810 → 0.5185 |
-| S2 | Direction accuracy 39.1% → 47.8% | **Contradicted** | today: 43.5% → 43.5% |
-| S3 | ROC AUC 0.3917 for both, change +0.000 | **Contradicted** | today: 0.3000 → 0.4333 (+0.1333) |
-| S4 | 35 vs 18 features, 17 sentiment features removed | Supported | `train-models` log: "Removing 17 sentiment-related features"; `.baseline/phi166/clf_feature_names.json` |
-| S5 | 35 = OHLCV + 11 sentiment aggregates + 7 technical + 9 lags + 3 interactions | Supported | `clf_feature_names.json` |
-| S6 | 667 days of sentiment scored (181+248+83+155) | Supported | row counts of the 4 committed CSVs. Note KO's two files cover only ~8 months in total. |
-| S7 | 86 train / 23 test | Supported | today's split 86/9/23 |
-| S8 | Enhanced confusion matrix TN 3, FP 5, FN 7, TP 8 | **Contradicted** | today: TN 3, FP 5, FN 8, TP 7 |
-| S9 | Sentiment holds five of the top six importance slots, behind only Price_SMA_Ratio | **Contradicted** | today: sentiment holds 4 of the top 6; `sentiment_agreement` is first and Price_SMA_Ratio sixth |
-| S10 | Each article scored by VADER, TextBlob and FinBERT plus the feed's own score, averaged per day with a disagreement spread | Supported | `src/sentiment/analyzer.py:342-354` |
+| S1 | F1 baseline → enhanced 0.2222 → 0.5714 | **Contradicted** | after P2 (KO): 0.3625 → 0.4615. On 8 Nov (IBM): 0.3810 → 0.5185 |
+| S2 | Direction accuracy 39.1% → 47.8% | **Contradicted** | after P2: 48.8% → 50.8% (+2.0 points, interval −1.8 to +6.0). On 8 Nov: 43.5% → 43.5% |
+| S3 | ROC AUC 0.3917 for both, change +0.000 | **Contradicted** | after P2: 0.4679 → 0.5104. On 8 Nov: 0.3000 → 0.4333 |
+| S4 | 35 vs 18 features, 17 sentiment features removed | **Now outdated** (P2) | after P2: 28 vs 18, 10 sentiment features. Supported on 8 Nov (`.baseline/phi166/clf_feature_names.json`) |
+| S5 | 35 = OHLCV + 11 sentiment aggregates + 7 technical + 9 lags + 3 interactions | **Now outdated** (P2) | after P2: 28 = 5 prior-day OHLCV + 7 technical + 6 price lags + 2 sentiment + 6 sentiment lags + 2 interactions (§3) |
+| S6 | 667 days of sentiment scored (181+248+83+155) | **Now outdated** (P2) | those 4 CSVs are still committed but unread. After P2: 22,383 titles scored; KO has 2,995 trading days with news, NVDA 1,737 |
+| S7 | 86 train / 23 test | **Now outdated** (P2) | after P2: 2,154 train / 239 val / 598 test. Supported on 8 Nov (86/9/23) |
+| S8 | Enhanced confusion matrix TN 3, FP 5, FN 7, TP 8 | **Contradicted** | after P2: TN 178, FP 125, FN 169, TP 126. On 8 Nov: TN 3, FP 5, FN 8, TP 7 |
+| S9 | Sentiment holds five of the top six importance slots, behind only Price_SMA_Ratio | **Contradicted** | after P2: sentiment holds 2 of the top 6 (`sentiment_score_lag_2` second, `sentiment_score_lag_3` fourth); `prev_RSI_14` is first |
+| S10 | Each article scored by VADER, TextBlob and FinBERT plus the feed's own score, averaged per day with a disagreement spread | **Now outdated** (P2) | after P2: FinBERT only, titles only, no spread (`src/sentiment/analyzer.py`). Supported on 8 Nov |
 | S11 | Finnhub and NewsAPI clients written but never wired | Supported historically; **now outdated** | they were deleted in M3a (`2442804`); the repo no longer contains them |
-| S12 | Fetches cached to CSV so re-runs skip the network | Supported | `src/sentiment/collector.py:62-69`; `run-all` ran offline today from the cached response |
+| S12 | Fetches cached to CSV so re-runs skip the network | Supported, **but the collector is unused since P2** | `src/sentiment/collector.py:62-69`. The pipeline now reads local FNSPID files and never touches the network |
 | S13 | Two pipelines deliberately separated; regression split into its own package; three scripts collapsed into one CLI; 630 added / 1,330 deleted | Supported historically (`6b9e912`: 630+/1,330−); **now outdated** | M3a merged both back behind one `main.py` (`af20cd8`); `regression_model_predict_stock_price/` no longer exists |
 | S14 | Logistic, random forest and XGBoost behind one class with predict/predict_proba | Supported, with caveats | `src/models/classification.py`; logistic crashes with the configured params (AUD-016); XGBoost early stopping not implemented (AUD-015) |
-| S15 | Classification splits chronological, scaler fit on training only | Supported | `src/features/engineering.py:250,315-317` |
+| S15 | Classification splits chronological, scaler fit on training only | Supported | `StockFeatureEngineer.prepare_modeling_data` and `scale_features` in `src/features/engineering.py` (still true after P2; tested in `tests/test_p2_pipeline.py`) |
 | S16 | Default two GRU layers of 128, 60-day windows, 5-day forecast | Supported | `configs/config.yaml` regression section |
 | S17 | SARIMA fitted on training residuals, added back onto the forecast | Supported | `src/models/ensemble.py:73-99`; `src/evaluation/visualization.py:79` onward |
 | S18 | Regression early stopping monitored the test set (disclosed) | Supported | `main.py:331` (AUD-004) |
@@ -285,7 +368,7 @@ Sources: CV `philsanjaya-dev/public/resume.pdf` (6 Nov 2026) and case study
 | S20 | "Fewer API calls after refactor": pending | Not yet | no evidence in repo or history; the card is correctly shown as pending |
 
 **Pattern:** every number that came from the 2025 report contradicts what this code produces
-today. Every structural claim holds. The CV's F1 line (C8) and the "public" label (C1)
+today, before and after P2. After P2 the honest headline is "no measurable effect". Every structural claim holds. The CV's F1 line (C8) and the "public" label (C1)
 are the two that a reader could check and find false.
 
 ---
@@ -293,6 +376,11 @@ are the two that a reader could check and find false.
 ## 8. Remaining plan, re-checked against the code
 
 ### M3b — FinBERT-only sentiment (PHI-83)
+
+**Done in P2 (PHI-172, 12 Nov 2026), on the FNSPID slice instead of the old data.** VADER,
+TextBlob, the vendor columns, `ensemble_*` and `sentiment_agreement` are gone. The score is
+`sentiment_score` from FinBERT; the article count is `news_count`. The name collision
+below no longer exists. The notes below are kept as the 8 Nov record.
 
 - **Still right:** VADER and TextBlob are still in the path; dropping them is still the plan.
   The evidence for it already exists in `docs/analysis/finbert-vs-ensemble.md`.
@@ -364,6 +452,20 @@ are the two that a reader could check and find false.
   and both NVDA columns are clean.
 - **The audit's "Cyrillic in a numeric column" trap wasn't found.** The first column is
   numeric or blank in all 15.5M rows. Cyrillic text sits in `Publisher`, in no-symbol rows.
+
+**Done by P2 (PHI-172, 12 Nov 2026).** Full report: `docs/analysis/p2-results.md`.
+
+- **The classification pipeline runs on the slice:** KO, 2010-01-04 to 2023-12-28, FNSPID
+  `open`/`high`/`low`/`close`/`volume` (continuous for KO and NVDA; `adj close` unused).
+- **Titles only, FinBERT only.** 22,383 titles scored in under 6 minutes on the CPU
+  (61 distinct titles a second). A second run reproduced the daily files byte for byte.
+- **The day rule** holds each article until the next trading day (§3), which closes
+  risk 2b. **Same-date repeats** count once (KO 157, NVDA 154).
+- **Both targets exist**; the strict one (close above the same day's open) is the headline.
+- **Result: no measurable effect** in the headline and in all three comparison runs (§5).
+- **Still to do from this list:** unify the two pipelines' date windows (regression is
+  still IBM 2020–2023 from yfinance), and a run log under `artifacts/` (P4). P2 writes
+  its run record to `docs/analysis/p2-results-data.json`.
 
 ### M6 — honest README (PHI-79)
 
@@ -468,20 +570,31 @@ TensorFlow regression gains nothing (no GPU on native Windows). **Recommendation
 2a. **FNSPID's news changes character in 2021** (P1): title-only before, full text after.
    A model fed article text would train and test on different kinds of input.
 2b. **FNSPID's dates carry no time of day** (P1), so a careless join leaks next-day
-   information into the features.
+   information into the features. *Closed by P2's day rule:* an article is used no earlier
+   than the trading day after its date. The cost is that some news is used a day late.
 3. **Licence ambiguity** (BY-NC vs "rights released"). Non-commercial portfolio use fits
    either reading; don't commit raw article text (matches the current policy for Alpha
    Vantage dumps).
 4. **yfinance drift** (NEW-02): any path that downloads prices at run time can't reproduce.
-5. **The real effect may be null.** Today both AUCs sit below 0.5. With honest data and no
+5. **The real effect may be null. P2 measured exactly that:** on 598 KO test days the
+   enhanced model scored 50.8%, the baseline 48.8% and the majority guess 50.7%; the
+   interval for the difference (−1.8 to +6.0 points) includes zero. The README and the CV
+   must say so. An effect smaller than about 4 points can't be seen on this test set.
+   *As written on 8 Nov:* Today both AUCs sit below 0.5. With honest data and no
    leakage, sentiment may add nothing measurable; the README must be allowed to say so.
    P1 adds the bar to clear: every listed ticker closed up on 52–54% of days, so "always
    guess up" scores 53.9% in KO's test window. Report it beside every accuracy figure.
 6. **TensorFlow nondeterminism** (NEW-06) plus oneDNN numeric differences: regression
    numbers will wobble until seeded and, ideally, made deterministic.
 7. **`pandas_ta` will break on pandas 4** (`Pandas4Warning`); safe while pinned.
-8. **Raw Alpha Vantage news exists only on this laptop**, and the key is revoked. Losing the
-   disk loses the ability to re-score the current dataset (the derived CSVs are committed).
+8. **Raw Alpha Vantage news exists only on this laptop**, and the key is revoked. Since
+   P2 nothing depends on it. The FNSPID slice is also only on this laptop, but it can be
+   rebuilt from Hugging Face with `tools/fnspid_slice.py`.
+8a. **The baseline is weak** (P2). The price-only random forest is below the majority
+   guess in all four runs, so "enhanced beats baseline" would be a low bar even if it
+   were met. The verdict rule's second condition (beat the majority guess) covers this.
+8b. **A printed line contradicts the verdict** (P2). `train-models` still prints
+   "significantly IMPROVED" for the headline run (AUD-019, P3's to fix).
 9. **Public-facing claims are wrong today** (C1, C8, S1–S3, S8, S9). Every week the CV
    circulates with them is exposure.
 10. **Scope creep.** The regression pipeline isn't part of the sentiment question. Fixing its
@@ -499,7 +612,9 @@ download. Phil and chat Claude decide.
 set was sliced and the first ticker is chosen from the coverage report; M3b is folded
 into P2; the regression pipeline gets its leakage fixed and nothing more; P0 moves to the
 end and joins P6. The milestones are PHI-171 (P1) to PHI-176 (P6).
-**P1 is done and awaits Phil's go/no-go.** Its recommendation: go, with KO first.
+**P1 is done; Phil decided go, KO first and NVDA second (12 Nov).**
+**P2 is done (12 Nov) and awaits review.** Its result: no measurable effect of sentiment,
+in the pre-declared headline and in all three comparison runs.
 
 | # | Milestone | Size | What it proves | Shipped item |
 |---|---|---|---|---|
@@ -515,8 +630,10 @@ end and joins P6. The milestones are PHI-171 (P1) to PHI-176 (P6).
 planned, so it goes first. M3b on the old data is skipped because its result would rest on
 23 samples. P3 doesn't depend on P1 and could run in parallel if Phil wants.
 
-**Open decision for Phil now:** go or no-go on FNSPID, and which ticker to model first
-(`docs/analysis/fnspid-coverage.md` §8).
+**Open after P2, for Phil and chat Claude:** whether `vaderSentiment`, `textblob` and
+`nltk` leave `requirements.txt` (unused now); what happens to the unused Alpha Vantage
+collector, its `collect-news` verb and the four old CSVs (P5); whether FNSPID price files
+for KO and NVDA may be committed so a clone can run `train-models` (P4).
 
 **Decisions as first listed on 8 Nov (all since made; see the status note above):**
 1. Accept CC BY-NC 4.0 for FNSPID, and the one-time 23 GB transfer?

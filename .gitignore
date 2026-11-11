@@ -44,10 +44,16 @@ __pycache__/
 # data/README.md says how to rebuild it with tools/fnspid_slice.py.
 /data/raw/fnspid/
 
+# P2 (PHI-172). data/interim/finbert_scores/ holds per-article FinBERT scores
+# WITH article titles, so it stays ignored along with the rest of interim.
 /data/interim/*
 !/data/interim/.gitkeep
+# The daily score files are the one committed product: one row per trading
+# day, counts and mean scores only, no text. Contents form (`/*`) again, so
+# the `!` negation below is evaluated.
 /data/processed/*
 !/data/processed/.gitkeep
+!/data/processed/daily_sentiment_*.csv
 
 # Legacy pre-M3a cache locations, kept so older checkouts stay clean.
 /data_cache/

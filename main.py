@@ -43,6 +43,7 @@ for _stream in (sys.stdout, sys.stderr):
 from src.config.loader import load_config
 from src.config.paths import REPO_ROOT
 from src.sentiment.collector import SentimentDataCollector
+from src.evaluation.comparison import compare_models, format_comparison
 from src.models.experiment import prepare_data, run_experiment
 
 from dotenv import load_dotenv
@@ -248,15 +249,22 @@ def step_3_train_models():
     print("-" * 70)
     f1_diff = enhanced_metrics["f1"] - baseline_metrics["f1"]
     auc_diff = enhanced_metrics["auc"] - baseline_metrics["auc"]
-    print(f"F1 Score Improvement:   {f1_diff:+.4f}")
-    print(f"ROC AUC Improvement:  {auc_diff:+.4f}")
+    print(f"F1 difference (enhanced - baseline):       {f1_diff:+.4f}")
+    print(f"ROC AUC difference (enhanced - baseline):  {auc_diff:+.4f}")
 
-    # AUD-019 (left for P3): this threshold is not a statistical test. The
-    # verdict that counts is the rule applied in docs/analysis/p2-results.md.
-    if f1_diff > 0.01:
-        print("\n✓ Conclusion: Sentiment features significantly IMPROVED performance.")
-    else:
-        print("\n⚠️ Conclusion: Sentiment features did not show significant improvement.")
+    # The verdict is the rule fixed on PHI-172 before any result existed
+    # (src/evaluation/comparison.py), not a threshold on a metric (AUD-019).
+    summary = compare_models(
+        data["y_test"],
+        outcome["baseline"]["pred"],
+        outcome["enhanced"]["pred"],
+        n_resamples=config.INTERVAL_RESAMPLES,
+        seed=config.INTERVAL_SEED,
+        level=config.INTERVAL_LEVEL,
+    )
+    print()
+    for line in format_comparison(summary):
+        print(line)
 
     print_header("Enhanced Model Feature Importance")
     enhanced_model.get_feature_importance(data["feature_names"], top_n=20)

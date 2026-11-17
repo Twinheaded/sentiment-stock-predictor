@@ -26,11 +26,24 @@ runs:
     overrides:
       ticker: NVDA
 
-# The 95% interval for the accuracy difference: paired resampling of test days.
-interval:
-  level: 0.95
-  n_resamples: 10000
-  seed: 42
+  # Added in P3 (PHI-173) on 17 Nov 2026, AFTER the headline result was seen.
+  # Exploratory only: it can't change the headline or its verdict. The six
+  # features were named on PHI-173 before this run was made.
+  - id: no_price_levels
+    label: "Exploratory: the dollar-level price features removed"
+    changes: "six features removed from both models: prev_Open, prev_High, prev_Low, prev_Close, prev_SMA_10, prev_EMA_20"
+    exploratory: true
+    overrides:
+      exclude_features:
+        - prev_Open
+        - prev_High
+        - prev_Low
+        - prev_Close
+        - prev_SMA_10
+        - prev_EMA_20
+
+# The interval's settings (level, resamples, seed) live in configs/config.yaml
+# since P3, so `main.py train-models` and this tool read the same ones.
 
 # Stop-and-report threshold from the handoff: the headline ticker needs at
 # least this many usable (modelled) days.

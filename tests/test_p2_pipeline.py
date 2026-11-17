@@ -571,8 +571,10 @@ def test_classification_config_is_the_declared_headline():
     assert cfg.ARTICLE_FILTER == "all"
     assert cfg.TEST_SIZE == 0.2 and cfg.VALIDATION_SIZE == 0.1
     assert cfg.MODEL_TYPE == "random_forest"
-    assert cfg.MODEL_PARAMS == {
+    # One block per model type since P3 (AUD-016); the forest's is unchanged.
+    assert cfg.MODEL_PARAMS["random_forest"] == {
         "n_estimators": 100, "max_depth": 10, "min_samples_leaf": 5}
+    assert cfg.EXCLUDE_FEATURES == []
 
 
 def test_regression_config_values_did_not_move():

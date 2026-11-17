@@ -66,3 +66,46 @@ def apply_verdict_rule(enhanced_accuracy, baseline_accuracy,
     beats_baseline = enhanced_accuracy > baseline_accuracy and interval_low > 0
     beats_majority = enhanced_accuracy > majority_accuracy
     return VERDICT_HELPS if (beats_baseline and beats_majority) else VERDICT_NOTHING
+
+
+def compare_models(y_true, baseline_pred, enhanced_pred,
+                   n_resamples=10_000, seed=42, level=0.95):
+    """Everything the verdict needs, from the two models' test predictions."""
+    y_true = np.asarray(y_true)
+    interval = paired_accuracy_interval(
+        y_true, baseline_pred, enhanced_pred,
+        n_resamples=n_resamples, seed=seed, level=level)
+    baseline_accuracy = float((np.asarray(baseline_pred) == y_true).mean())
+    enhanced_accuracy = float((np.asarray(enhanced_pred) == y_true).mean())
+    majority = majority_guess_accuracy(y_true)
+    return {
+        "n_days": int(len(y_true)),
+        "baseline_accuracy": baseline_accuracy,
+        "enhanced_accuracy": enhanced_accuracy,
+        "majority_accuracy": majority,
+        "majority_direction": "up" if (y_true == 1).mean() >= 0.5 else "down",
+        "interval": interval,
+        "verdict": apply_verdict_rule(
+            enhanced_accuracy, baseline_accuracy,
+            interval["low"], interval["high"], majority),
+    }
+
+
+def format_comparison(summary):
+    """Plain lines for the console: accuracies, the interval and the verdict."""
+    interval = summary["interval"]
+    level = round(interval["level"] * 100)
+    return [
+        f"Test days:                {summary['n_days']}",
+        f"Always guessing \"{summary['majority_direction']}\" "
+        f"(the majority guess): {summary['majority_accuracy'] * 100:.1f}%",
+        f"Baseline accuracy:        {summary['baseline_accuracy'] * 100:.1f}%",
+        f"Enhanced accuracy:        {summary['enhanced_accuracy'] * 100:.1f}%",
+        f"Difference:               {interval['difference'] * 100:+.1f} points "
+        f"({level}% interval {interval['low'] * 100:+.1f} to "
+        f"{interval['high'] * 100:+.1f}; {interval['n_resamples']:,} paired "
+        f"resamples of test days, seed {interval['seed']})",
+        "Rule: \"sentiment helps\" only if that interval excludes zero AND the "
+        "enhanced model beats the majority guess.",
+        f"Verdict: {summary['verdict']}",
+    ]

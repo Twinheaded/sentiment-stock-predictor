@@ -76,13 +76,30 @@ classification:
   sentiment_keywords:
     - sentiment
     - news_count
+  # Features removed from BOTH models. Empty for the headline. P3's
+  # exploratory run (tools/p2_results.yaml) fills it for that run only.
+  exclude_features: []
 
   # --- Modelling ---
+  # One of: logistic, random_forest, xgboost.
   model_type: random_forest
+  # One settings block per model type, so one model's settings are never
+  # handed to another (AUD-016). Only the configured type's block is used.
+  # An empty block means that model's defaults in src/models/classification.py.
   model_params:
-    n_estimators: 100
-    max_depth: 10
-    min_samples_leaf: 5
+    random_forest:
+      n_estimators: 100
+      max_depth: 10
+      min_samples_leaf: 5
+    logistic: {}
+    xgboost: {}
+
+  # --- Comparing enhanced with baseline ---
+  # The interval for the accuracy difference: paired resampling of test days.
+  # `train-models` and tools/p2_results.py both read these.
+  interval_level: 0.95
+  interval_resamples: 10000
+  interval_seed: 42
 
   # --- Splits ---
   test_size: 0.2

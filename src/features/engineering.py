@@ -20,6 +20,8 @@ The timing rules:
   * Lags count trading days. A lag that lands on a day with no news uses a
     score of 0 and a count of 0.
   * Only days that have news are modelled.
+  * ``exclude_features`` removes named features from both models. It is empty
+    by default; P3's exploratory run uses it to drop the dollar-level features.
 """
 from typing import Dict, List, Sequence, Tuple
 
@@ -130,12 +132,14 @@ def load_and_merge_data(
 class StockFeatureEngineer:
     """Builds targets, features and the chronological split."""
 
-    def __init__(self, target: str = "strict", lags: Sequence[int] = (1, 2, 3)):
+    def __init__(self, target: str = "strict", lags: Sequence[int] = (1, 2, 3),
+                 exclude_features: Sequence[str] = ()):
         if target not in TARGETS:
             raise ValueError(
                 f"unknown target {target!r}; expected one of {TARGETS}")
         self.target = target
         self.lags = [int(lag) for lag in lags]
+        self.exclude_features = list(exclude_features or [])
         self.scaler = None
         self.feature_columns = None
 
@@ -223,7 +227,16 @@ class StockFeatureEngineer:
         work["target"] = work[f"target_{self.target}"]
 
         price_features = self.price_feature_names()
-        features = price_features + self.sentiment_feature_names()
+        all_features = price_features + self.sentiment_feature_names()
+        unknown = [name for name in self.exclude_features
+                   if name not in all_features]
+        if unknown:
+            raise ValueError(
+                f"exclude_features names unknown feature(s): {unknown}")
+        # Rows are chosen on the full feature list, so excluding features
+        # removes columns only: the same days are modelled either way.
+        features = [name for name in all_features
+                    if name not in self.exclude_features]
 
         has_target = work["target"].notna()
         has_prices = has_target & work[price_features].notna().all(axis=1)

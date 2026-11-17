@@ -231,7 +231,9 @@ def capture(outdir):
         )
         merged.to_csv(out / "clf_merged.csv", index=False)
 
-        engineer = StockFeatureEngineer(target=cfg.TARGET, lags=cfg.LAG_DAYS)
+        engineer = StockFeatureEngineer(
+            target=cfg.TARGET, lags=cfg.LAG_DAYS,
+            exclude_features=cfg.EXCLUDE_FEATURES)
         data = engineer.prepare_modeling_data(
             merged, test_size=cfg.TEST_SIZE,
             validation_size=cfg.VALIDATION_SIZE, scale=True)
@@ -257,7 +259,9 @@ def capture(outdir):
             ("enhanced", data["X_train"], data["X_val"], data["X_test"]),
         ):
             model = StockClassifier(model_type=cfg.MODEL_TYPE)
-            model.create_model(handle_imbalance=True, **cfg.MODEL_PARAMS)
+            # P3 (PHI-173): one settings block per model type (AUD-016).
+            model.create_model(handle_imbalance=True,
+                               **(cfg.MODEL_PARAMS.get(cfg.MODEL_TYPE) or {}))
             model.train(xtr, data["y_train"], xva, data["y_val"], verbose=False)
             save_npy(f"clf_{tag}_pred.npy", model.predict(xte))
             save_npy(f"clf_{tag}_proba.npy", model.predict_proba(xte))

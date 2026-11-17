@@ -304,8 +304,8 @@ Performance Comparison → Feature Importance
 
 **Key Insight Generated**: **"Does sentiment data improve prediction accuracy?"**
 
-- If ΔF1 > 0.01: "Sentiment significantly improved performance"
-- Otherwise: "No significant improvement"
+- The accuracy difference (enhanced minus baseline) is printed with a 95% interval from paired resampling of the test days.
+- The verdict is "sentiment helps" only if that interval excludes zero and the enhanced model beats the majority guess. Otherwise it is "no measurable effect".
 
 ---
 

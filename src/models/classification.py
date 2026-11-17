@@ -29,6 +29,10 @@ except ImportError:
     XGBOOST_AVAILABLE = False
     print("Warning: XGBoost not available. Install with: pip install xgboost")
 
+# The model types `create_model` knows. Each has its own settings block under
+# `model_params` in configs/config.yaml (AUD-016).
+SUPPORTED_MODEL_TYPES = ("logistic", "random_forest", "xgboost")
+
 
 class StockClassifier:
     """
@@ -119,7 +123,9 @@ class StockClassifier:
             self.model = xgb.XGBClassifier(**params)
         
         else:
-            raise ValueError(f"Unknown model type: {self.model_type}")
+            raise ValueError(
+                f"Unknown model type: {self.model_type!r}; "
+                f"expected one of {SUPPORTED_MODEL_TYPES}")
         
         print(f"  ✓ {self.model_type} model created")
         
@@ -198,6 +204,18 @@ class StockClassifier:
             Probabilities for each class
         """
         return self.model.predict_proba(X)
+
+    def positive_probability(self, X: np.ndarray) -> np.ndarray:
+        """Probability of class 1 ("up") for each row.
+
+        A model trained on one class only has one probability column, so the
+        column is found by class label instead of by position.
+        """
+        proba = self.model.predict_proba(X)
+        classes = list(self.model.classes_)
+        if 1 in classes:
+            return proba[:, classes.index(1)]
+        return np.zeros(len(proba))
     
     def evaluate(
         self,
@@ -221,7 +239,7 @@ class StockClassifier:
         
         # Predictions
         y_pred = self.predict(X)
-        y_proba = self.predict_proba(X)[:, 1]
+        y_proba = self.positive_probability(X)
         
         # Calculate metrics
         accuracy = accuracy_score(y, y_pred)
@@ -229,21 +247,27 @@ class StockClassifier:
         recall = recall_score(y, y_pred, zero_division=0)
         f1 = f1_score(y, y_pred, zero_division=0)
         
-        try:
+        # AUC ranks up days above down days, so it needs both in the truth.
+        # With one class it is undefined: reported as NaN, never as 0.5.
+        if len(np.unique(y)) < 2:
+            auc = float("nan")
+        else:
             auc = roc_auc_score(y, y_proba)
-        except:
-            auc = 0.5
-        
-        # Confusion matrix
-        cm = confusion_matrix(y, y_pred)
+
+        # Confusion matrix. `labels` keeps it 2x2 even when the truth or the
+        # predictions hold a single class (AUD-014).
+        cm = confusion_matrix(y, y_pred, labels=[0, 1])
         tn, fp, fn, tp = cm.ravel()
-        
+
         # Print metrics
         print(f"Accuracy:  {accuracy:.4f}")
         print(f"Precision: {precision:.4f}")
         print(f"Recall:    {recall:.4f}")
         print(f"F1 Score:  {f1:.4f}")
-        print(f"ROC AUC:   {auc:.4f}")
+        if np.isnan(auc):
+            print("ROC AUC:   undefined (the true labels hold one class)")
+        else:
+            print(f"ROC AUC:   {auc:.4f}")
         
         print(f"\nConfusion Matrix:")
         print(f"  TN: {tn:4d}  |  FP: {fp:4d}")

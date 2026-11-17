@@ -16,6 +16,12 @@ scorer. §1 to §3 describe the new pipeline, §5 has a P2 status block, and §6
 updated where P2 changed a status. The regression pipeline is untouched.
 The measured result: **no measurable effect of sentiment** (`docs/analysis/p2-results.md`).
 
+**Updated 18 Nov 2026 by P3 Phase A (PHI-173, classification follow-ups):** AUD-014,
+AUD-016 and AUD-019 are fixed (§6), the results report gained the price-range limit and
+one exploratory run (§5), and a `.gitattributes` rule now stops Git converting line
+endings in `data/processed/*.csv` (§2, Caution). No classification number moved. The
+regression pipeline is still as P2 left it; Phases B to D change it.
+
 Everything here was observed on this laptop on 8 Nov 2026 unless marked *estimate* or
 dated otherwise. File references are `path:line` at `2b3f24d` unless a line says P2;
 P2 moved lines in `main.py` and rewrote `src/features/engineering.py` and
@@ -78,7 +84,9 @@ py -3.12 -m venv .venv
 | `regression-ensemble` | GRU + SARIMA on residuals, plot | same |
 
 The classification verbs take `--ticker NVDA` to use another ticker than the config's.
-The four result runs and the report come from `./.venv/Scripts/python tools/p2_results.py`.
+The four result runs, the exploratory run (P3) and the report come from
+`./.venv/Scripts/python tools/p2_results.py`. Add `--compare-with HEAD` to write nothing
+and check every committed run's numbers against a fresh run.
 
 Headless runs: set `MPLBACKEND=Agg` (plots call `plt.show()` and are never saved).
 `PYTHONUTF8=1` is no longer needed; `main.py:30-34` forces UTF-8 output.
@@ -87,6 +95,27 @@ Headless runs: set `MPLBACKEND=Agg` (plots call `plt.show()` and are never saved
 comes out byte-identical on this laptop (checked twice per ticker in P2), so it doesn't
 dirty `git status`. `docs/analysis/p2-scoring-stats.json` does, because it records the
 run's timings. `tools/harness.py` itself must be run with `PYTHONUTF8=1`.
+
+**Line endings of the daily score files (P3, 18 Nov 2026).** `.gitattributes` holds one
+rule, `data/processed/*.csv -text`, which tells Git never to convert line endings in
+those files. Don't remove it.
+
+- *Cause.* Git on this laptop has `core.autocrlf=true`: on checkout it rewrites text
+  files with Windows line endings (CRLF). The daily files are written and committed with
+  Unix line endings (LF). When P3 switched branches, Git rewrote both in the working
+  folder as CRLF (3,522 extra carriage-return bytes each). The data was the same but the
+  bytes were not, so the SHA-256 that `tools/p2_results.py` records under `inputs` no
+  longer matched the committed `p2-results-data.json`, and `--compare-with` failed on
+  that one field for all four runs. `git status` stayed clean throughout, because Git
+  compares after converting.
+- *Fix.* The rule above, then the two daily files checked out again. They are now LF in
+  Git and in the working folder (`git ls-files --eol`: `i/lf w/lf attr/-text`), and their
+  SHA-256 equals the committed hashes (KO `a3a50f74…`, NVDA `e59e533a…`). The tool's
+  hashing and the committed hashes were not changed.
+- *Why this way.* Other code compares these bytes too: `analyze-sentiment --check`
+  compares the daily file byte for byte (`src/sentiment/scoring.py`). A clone on any
+  machine now gets the same bytes. The price files are gitignored, so Git never touched
+  them.
 
 ---
 
@@ -111,7 +140,7 @@ CLASSIFICATION (since P2, PHI-172)
                             └──► src/models/experiment.py: run_experiment
                                  src/models/classification.py: StockClassifier (RF default)
                             └──► main.py: baseline (18 features) vs enhanced (28) → stdout
-                            └──► tools/p2_results.py: 4 runs + src/evaluation/comparison.py
+                            └──► tools/p2_results.py: 4 runs + 1 exploratory + src/evaluation/comparison.py
                                  (paired interval, verdict rule) → docs/analysis/p2-results.md
  (legacy, unused: Alpha Vantage API ──► src/sentiment/collector.py ──► raw_news_*.csv)
 
@@ -260,9 +289,42 @@ Verdict by the PHI-172 rule: no measurable effect
 | Company-naming titles | 399 | 51.1% | 48.6% | 51.6% | +3.0 (−2.0 to +7.8) |
 | NVDA | 347 | 54.5% | 47.3% | 50.7% | +3.5 (−2.3 to +9.2) |
 
-The price-only baseline is below the majority guess in all four runs. `train-models`
-still prints "significantly IMPROVED" for the headline (AUD-019, left for P3); the
-verdict that counts is the rule above.
+The price-only baseline is below the majority guess in all four runs. Until P3,
+`train-models` printed "significantly IMPROVED" for the headline (AUD-019); since P3
+Phase A it prints the interval and the rule's verdict.
+
+### P3 Phase A status (18 Nov 2026, PHI-173)
+
+| Run | Result |
+|---|---|
+| `pytest` | `83 passed, 2 warnings in 22.31s` (16 new tests in `tests/test_p3_classification.py`) |
+| `tools/p2_results.py --compare-with HEAD` | exit 0; all four committed runs identical in 18 fields each (every number, date, input hash and feature importance) |
+| `tools/p2_results.py` | report regenerated: the price-range limit (§8 of the report) and the exploratory run (§5 of the report) added |
+| `tools/harness.py capture .baseline/phi173a` | captured (run with `PYTHONUTF8=1`) |
+| `compare .baseline/phi172 .baseline/phi173a` | 28 identical, including `clf_metrics.json`, all predictions, splits, confusion matrices, importances and all 6 regression data artifacts. `train-models` stdout differs, as intended. Both `proba` files differ by at most 2.220e-16, inside M3a's ≤1e-15 band. 2 noisy by design (`timings.json`, regression stdout) |
+
+**What `train-models` prints now** (headline config):
+
+```
+Difference:               +2.0 points (95% interval -1.8 to +6.0; 10,000 paired resamples of test days, seed 42)
+Rule: "sentiment helps" only if that interval excludes zero AND the enhanced model beats the majority guess.
+Verdict: no measurable effect
+```
+
+**The price-range limit** (computed by the report tool for each run). The models' inputs
+include dollar-level prices, and the test window sits largely above the training range:
+
+| Run | Close in training | Close in test | Test days above the training maximum |
+|---|---|---|---|
+| KO (headline, loose target, exploratory) | 25.01 to 60.13 | 52.30 to 66.21 | 312 of 598 (52.2%) |
+| KO, company-naming titles | 25.01 to 60.13 | 52.30 to 66.21 | 232 of 399 (58.1%) |
+| NVDA | 2.85 to 333.76 | 112.27 to 504.09 | 143 of 347 (41.2%) |
+
+**The exploratory run** (declared on PHI-173 after the headline was seen; it can't change
+the headline or its verdict). Headline settings with six dollar-level features removed
+from both models (`exclude_features` in the config, empty by default), leaving 12
+baseline and 22 enhanced features: majority guess 50.7%, baseline 50.8%, enhanced 51.5%,
+difference +0.7 points (95% interval −3.5 to +5.0). The interval includes zero: no lead.
 
 ---
 
@@ -285,12 +347,12 @@ Fixed = the defect is gone. Open = still present. Obsolete = the code it lived i
 | AUD-011 unpinned deps, dead `venv/` | Med | **Fixed** | 101/101 lines pinned `==`; freeze diff empty; no `venv/` or `phil_venv/` on disk |
 | AUD-012 missing key template | Med | **Fixed** | replaced by `.env.example`; `main.py:79-83` points to it |
 | AUD-013 unused key imports | Med | **Fixed** | `grep "FINNHUB\|NEWSAPI" main.py` → none |
-| AUD-014 `cm.ravel()` assumes 2×2 | Low | **Open** (P3) | `src/models/classification.py:238-239`; probe with single-class truth and predictions → `ValueError: not enough values to unpack (expected 4, got 1)` |
+| AUD-014 `cm.ravel()` assumes 2×2 | Low | **Fixed** (P3 Phase A) | `StockClassifier.evaluate` in `src/models/classification.py`: `confusion_matrix(..., labels=[0, 1])` keeps the matrix 2×2, and AUC is reported as undefined (NaN) when the truth holds one class, never as 0.5. Before: `IndexError: index 1 is out of bounds for axis 1 with size 1`. After: `test_evaluate_survives_one_class_truth_and_predictions` and two sibling tests pass |
 | AUD-015 XGBoost early stopping not set | Low | **Open** | `src/models/classification.py:161-167` passes `eval_set` but no `early_stopping_rounds` anywhere (path unused by config) |
-| AUD-016 RF params splatted into every model | Low | **Open** (P3) | `main.py:226,237` (since P2: `src/models/experiment.py`, `create_model(**cfg.MODEL_PARAMS)`); probe `model_type="logistic"` → `TypeError: LogisticRegression.__init__() got an unexpected keyword argument 'n_estimators'` |
+| AUD-016 RF params splatted into every model | Low | **Fixed** (P3 Phase A) | `model_params` in `configs/config.yaml` is now one block per model type, and `model_params_for` in `src/models/experiment.py` hands a model only its own block. The random forest's three settings are unchanged. Before, `model_type="logistic"` → `TypeError: LogisticRegression.__init__() got an unexpected keyword argument 'n_estimators'`. After: `test_every_supported_model_type_works_from_the_config` passes for all three types, on made-up data only |
 | AUD-017 forecast dates on weekends | Low | **Open** | `src/evaluation/visualization.py:52,126` use `timedelta(days=x)` |
 | AUD-018 blanket warning suppression | Low | **Fixed** | no `filterwarnings` call left; explanation at `main.py:54-58` |
-| AUD-019 "significantly IMPROVED" | Low | **Open** (P3) | `main.py:262-263` on 8 Nov. Still printed after P2, for KO's headline run, where the pre-declared rule says "no measurable effect" |
+| AUD-019 "significantly IMPROVED" | Low | **Fixed** (P3 Phase A) | `train-models` prints the paired interval and the verdict from PHI-172's rule (`src/evaluation/comparison.py`); no threshold is left in `main.py`. The interval's settings live in `configs/config.yaml` (`interval_level`, `interval_resamples`, `interval_seed`), read by both `train-models` and `tools/p2_results.py`. Before: `✓ Conclusion: Sentiment features significantly IMPROVED performance.` After: `Verdict: no measurable effect` (§5) |
 | AUD-020 duplicate price cache | Low | **Fixed** | `find` → one `IBM_2020-01-01_2023-12-31.csv`, under `data/raw/data_cache/` |
 | AUD-021 Alpha Vantage truncation | Med | **Superseded by P2** (the pipeline no longer reads this data; KO now has 598 test days) | daily rows/coverage: IBM-2023 181 (2023-05-17→12-31), IBM-2024 248, KO-"2018–2023" 83 (2023-10-09→12-31), KO-2023–2024 155 (2024-07-23→12-31) |
 | AUD-022 Keras `input_shape` | Low | **Open** | `src/models/regression.py:34,36,38`; warning printed by all three regression verbs today |
@@ -359,7 +421,7 @@ by P2 say so. The CV and case study still need rewording from P5's numbers (P6).
 | S11 | Finnhub and NewsAPI clients written but never wired | Supported historically; **now outdated** | they were deleted in M3a (`2442804`); the repo no longer contains them |
 | S12 | Fetches cached to CSV so re-runs skip the network | Supported, **but the collector is unused since P2** | `src/sentiment/collector.py:62-69`. The pipeline now reads local FNSPID files and never touches the network |
 | S13 | Two pipelines deliberately separated; regression split into its own package; three scripts collapsed into one CLI; 630 added / 1,330 deleted | Supported historically (`6b9e912`: 630+/1,330−); **now outdated** | M3a merged both back behind one `main.py` (`af20cd8`); `regression_model_predict_stock_price/` no longer exists |
-| S14 | Logistic, random forest and XGBoost behind one class with predict/predict_proba | Supported, with caveats | `src/models/classification.py`; logistic crashes with the configured params (AUD-016); XGBoost early stopping not implemented (AUD-015) |
+| S14 | Logistic, random forest and XGBoost behind one class with predict/predict_proba | Supported, with caveats | `src/models/classification.py`; all three types build from the config since P3 (AUD-016 fixed); XGBoost early stopping not implemented (AUD-015) |
 | S15 | Classification splits chronological, scaler fit on training only | Supported | `StockFeatureEngineer.prepare_modeling_data` and `scale_features` in `src/features/engineering.py` (still true after P2; tested in `tests/test_p2_pipeline.py`) |
 | S16 | Default two GRU layers of 128, 60-day windows, 5-day forecast | Supported | `configs/config.yaml` regression section |
 | S17 | SARIMA fitted on training residuals, added back onto the forecast | Supported | `src/models/ensemble.py:73-99`; `src/evaluation/visualization.py:79` onward |
@@ -593,8 +655,8 @@ TensorFlow regression gains nothing (no GPU on native Windows). **Recommendation
 8a. **The baseline is weak** (P2). The price-only random forest is below the majority
    guess in all four runs, so "enhanced beats baseline" would be a low bar even if it
    were met. The verdict rule's second condition (beat the majority guess) covers this.
-8b. **A printed line contradicts the verdict** (P2). `train-models` still prints
-   "significantly IMPROVED" for the headline run (AUD-019, P3's to fix).
+8b. **A printed line contradicted the verdict** (P2). Closed by P3 Phase A: `train-models`
+   now prints the rule's verdict (AUD-019 fixed).
 9. **Public-facing claims are wrong today** (C1, C8, S1–S3, S8, S9). Every week the CV
    circulates with them is exposure.
 10. **Scope creep.** The regression pipeline isn't part of the sentiment question. Fixing its

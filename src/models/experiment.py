@@ -11,7 +11,27 @@ The baseline is the same model without the sentiment features.
 import os
 
 from src.features.engineering import StockFeatureEngineer, load_and_merge_data
-from src.models.classification import StockClassifier
+from src.models.classification import SUPPORTED_MODEL_TYPES, StockClassifier
+
+
+def model_params_for(cfg):
+    """The settings block for the configured model type (AUD-016).
+
+    ``model_params`` in the config holds one block per model type, so a
+    forest's settings are never handed to another model.
+    """
+    if cfg.MODEL_TYPE not in SUPPORTED_MODEL_TYPES:
+        raise ValueError(
+            f"unknown model_type {cfg.MODEL_TYPE!r}; "
+            f"expected one of {SUPPORTED_MODEL_TYPES}")
+    return dict(cfg.MODEL_PARAMS.get(cfg.MODEL_TYPE) or {})
+
+
+def create_classifier(cfg):
+    """Build the configured model, untrained."""
+    model = StockClassifier(model_type=cfg.MODEL_TYPE)
+    model.create_model(handle_imbalance=True, **model_params_for(cfg))
+    return model
 
 
 def split_feature_names(feature_names, sentiment_keywords):
@@ -38,7 +58,9 @@ def prepare_data(cfg):
         end_date=cfg.END_DATE,
         article_filter=cfg.ARTICLE_FILTER,
     )
-    engineer = StockFeatureEngineer(target=cfg.TARGET, lags=cfg.LAG_DAYS)
+    engineer = StockFeatureEngineer(
+        target=cfg.TARGET, lags=cfg.LAG_DAYS,
+        exclude_features=cfg.EXCLUDE_FEATURES)
     data = engineer.prepare_modeling_data(
         merged,
         test_size=cfg.TEST_SIZE,
@@ -69,8 +91,7 @@ def run_experiment(cfg, data=None, verbose=True):
 
     results = {}
     for tag, (x_train, x_val, x_test) in inputs.items():
-        model = StockClassifier(model_type=cfg.MODEL_TYPE)
-        model.create_model(handle_imbalance=True, **cfg.MODEL_PARAMS)
+        model = create_classifier(cfg)
         model.train(x_train, data["y_train"], x_val, data["y_val"],
                     verbose=verbose)
         metrics = model.evaluate(x_test, data["y_test"], set_name=titles[tag])

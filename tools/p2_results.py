@@ -1,6 +1,11 @@
 """Run the P2 headline and comparison runs and write the results report.
 
     ./.venv/Scripts/python tools/p2_results.py
+    ./.venv/Scripts/python tools/p2_results.py --compare-with HEAD
+
+``--compare-with <git revision>`` writes nothing. It re-runs every run and
+checks each number against ``p2-results-data.json`` as committed at that
+revision, so a code change that moves a result can't pass unnoticed.
 
 Reads the runs from ``tools/p2_results.yaml``. Each run goes through
 ``src.models.experiment.run_experiment`` (the same code ``main.py
@@ -15,6 +20,7 @@ Writes:
 The verdict in each run is produced by ``apply_verdict_rule``: the rule fixed
 on PHI-172 before any result existed. Nothing here chooses between runs.
 """
+import argparse
 import contextlib
 import datetime
 import hashlib
@@ -45,7 +51,11 @@ from src.evaluation.comparison import (  # noqa: E402
     majority_guess_accuracy,
     paired_accuracy_interval,
 )
-from src.models.experiment import prepare_data, run_experiment  # noqa: E402
+from src.models.experiment import (  # noqa: E402
+    model_params_for,
+    prepare_data,
+    run_experiment,
+)
 
 SETTINGS_FILE = Path(__file__).with_suffix(".yaml")
 
@@ -78,12 +88,46 @@ def model_block(result, y_test):
     }
 
 
+def price_range(merged, data):
+    """How far the test window's prices sit outside what training saw.
+
+    The model's inputs include dollar-level prices, and a random forest can't
+    reason beyond the range it was trained on. Ranges are the close on every
+    trading day from the part's first modelled day to its last.
+    """
+    close = merged.set_index("Date")["Close"]
+
+    def span(dates):
+        part = close.loc[dates.iloc[0]:dates.iloc[-1]]
+        return {"low": float(part.min()), "high": float(part.max()),
+                "trading_days": int(len(part))}
+
+    train, test = span(data["dates_train"]), span(data["dates_test"])
+    test_close = close.loc[data["dates_test"]].to_numpy()
+    above = int((test_close > train["high"]).sum())
+    below = int((test_close < train["low"]).sum())
+    return {
+        "train_close": train,
+        "test_close": test,
+        "test_days": int(len(test_close)),
+        "test_days_above_train_max": above,
+        "test_days_below_train_min": below,
+        "share_above_train_max": above / len(test_close),
+    }
+
+
+def interval_settings(cfg):
+    return {"level": cfg.INTERVAL_LEVEL, "n_resamples": cfg.INTERVAL_RESAMPLES,
+            "seed": cfg.INTERVAL_SEED}
+
+
 def one_run(spec, settings):
     cfg = load_config("classification", overrides=spec.get("overrides") or {})
+    settings = dict(settings, interval=interval_settings(cfg))
     started = time.perf_counter()
     log = io.StringIO()
     with contextlib.redirect_stdout(log):
-        _, data = prepare_data(cfg)
+        merged, data = prepare_data(cfg)
         outcome = run_experiment(cfg, data=data, verbose=False)
     seconds = time.perf_counter() - started
 
@@ -118,12 +162,14 @@ def one_run(spec, settings):
         "id": spec["id"],
         "label": spec["label"],
         "changes": spec["changes"],
+        "exploratory": bool(spec.get("exploratory", False)),
+        "price_range": price_range(merged, data),
         "overrides": spec.get("overrides") or {},
         "config": {
             "ticker": cfg.TICKER, "start_date": cfg.START_DATE,
             "end_date": cfg.END_DATE, "target": cfg.TARGET,
             "article_filter": cfg.ARTICLE_FILTER, "lag_days": cfg.LAG_DAYS,
-            "model_type": cfg.MODEL_TYPE, "model_params": cfg.MODEL_PARAMS,
+            "model_type": cfg.MODEL_TYPE, "model_params": model_params_for(cfg),
             "test_size": cfg.TEST_SIZE, "validation_size": cfg.VALIDATION_SIZE,
             "sentiment_keywords": cfg.SENTIMENT_KEYWORDS,
             "model_random_state": outcome["enhanced"]["model"].random_state,
@@ -196,18 +242,62 @@ def verdict_sentence(run):
     return "**No measurable effect.** " + (" and ".join(reasons)).capitalize() + "."
 
 
+def exploratory_sentence(run):
+    """An exploratory run can give a lead, never a finding."""
+    diff = run["accuracy_difference"]
+    interval = (f"{points(diff['difference'])} points, 95% interval "
+                f"{points(diff['low'])} to {points(diff['high'])}")
+    if diff["low"] > 0 or diff["high"] < 0:
+        return (f"**A lead, not a finding.** The accuracy difference ({interval}) excludes zero. "
+                "Because this run was declared after the headline was seen, that is something "
+                "to test on data not yet looked at. It is not a result.")
+    return (f"**No lead.** The accuracy difference ({interval}) includes zero, "
+            "so removing the dollar-level features did not uncover an effect of sentiment.")
+
+
+def price_range_table(runs):
+    w = []
+    w.append("| Run | Close in the training period | Close in the test window | "
+             "Test days above the training maximum |")
+    w.append("|---|---|---|---|")
+    for run in runs:
+        r = run["price_range"]
+        w.append(f"| {run['label']} | {r['train_close']['low']:.2f} to {r['train_close']['high']:.2f} | "
+                 f"{r['test_close']['low']:.2f} to {r['test_close']['high']:.2f} | "
+                 f"{r['test_days_above_train_max']} of {r['test_days']} "
+                 f"({pct(r['share_above_train_max'])}) |")
+    return w
+
+
 def run_section(run, number):
     w = []
     cfg, counts, split = run["config"], run["row_counts"], run["split"]
     base, enh, diff = run["baseline"], run["enhanced"], run["accuracy_difference"]
     w.append(f"## {number}. {run['label']}")
     w.append("")
+    if run["exploratory"]:
+        w.append("**Exploratory, declared after the headline was seen.** This run was added in P3 "
+                 "(PHI-173, 17 Nov 2026), five days after the headline result. The features to "
+                 "remove were named on the issue before the run was made. "
+                 "**It can't change the headline or its verdict.**")
+        w.append("")
+        w.append("Why it was run: the review of P2 found that the model's inputs include "
+                 "dollar-level prices, and that half the test days sit above anything in the "
+                 "training period (see the limits section). This run asks whether that handicap "
+                 "was hiding an effect.")
+        w.append("")
     w.append(f"Changed from the headline: {run['changes']}.")
     w.append("")
     w.append(f"Settings: {cfg['ticker']}, {cfg['start_date']} to {cfg['end_date']}, "
              f"target `{cfg['target']}`, articles `{cfg['article_filter']}`.")
     w.append("")
-    w.append("**Verdict:** " + verdict_sentence(run))
+    if run["exploratory"]:
+        w.append("**Reading:** " + exploratory_sentence(run))
+        w.append("")
+        w.append("By the verdict rule's own arithmetic this run would read \""
+                 + run["verdict"] + "\". That is shown for completeness only.")
+    else:
+        w.append("**Verdict:** " + verdict_sentence(run))
     w.append("")
     w.append("| Step | Rows |")
     w.append("|---|---|")
@@ -257,13 +347,16 @@ def run_section(run, number):
 
 
 def render(payload, scoring):
-    runs = payload["runs"]
+    all_runs = payload["runs"]
+    runs = [run for run in all_runs if not run["exploratory"]]
+    exploratory = [run for run in all_runs if run["exploratory"]]
     headline = runs[0]
     interval = payload["settings"]["interval"]
     w = []
     w.append("# P2 results: does FinBERT news sentiment help predict the day's direction?")
     w.append("")
-    w.append("Generated by `tools/p2_results.py` (PHI-172). Don't edit by hand; "
+    w.append("Generated by `tools/p2_results.py` (PHI-172; extended in PHI-173 with the "
+             "price-range limit and one exploratory run). Don't edit by hand; "
              "every number is also in `p2-results-data.json`.")
     w.append("")
     w.append(f"Run on {payload['run_log']['finished']} at git commit "
@@ -305,6 +398,19 @@ def render(payload, scoring):
     w.append("- So the price-only baseline is itself no better than always guessing one direction. "
              "Adding sentiment did not change that by an amount these test sets can detect.")
     w.append("")
+    if exploratory:
+        w.append("One more run was added afterwards and is **exploratory only**. "
+                 "It is not in the table above and can't change the headline:")
+        w.append("")
+        w.append("| Run | Test days | Majority guess | Baseline | Enhanced | Difference (95% interval) | Reading |")
+        w.append("|---|---|---|---|---|---|---|")
+        for run in exploratory:
+            d = run["accuracy_difference"]
+            lead = "a lead, not a finding" if (d["low"] > 0 or d["high"] < 0) else "no lead"
+            w.append(f"| {run['label']} | {run['split']['test']} | {pct(run['majority_guess_accuracy'])} | "
+                     f"{pct(run['baseline']['accuracy'])} | {pct(run['enhanced']['accuracy'])} | "
+                     f"{points(d['difference'])} ({points(d['low'])} to {points(d['high'])}) | {lead} |")
+        w.append("")
     w.append("## The verdict rule")
     w.append("")
     w.append("Fixed in advance on PHI-172: \"sentiment helps\" is claimed only if the enhanced model "
@@ -323,7 +429,8 @@ def render(payload, scoring):
     w.append("- **What the model may see for day T:** FinBERT scores of titles dated before T, "
              "and prices up to the previous trading day's close. Nothing from day T itself.")
     w.append("- **Baseline and enhanced** are the same random forest. The baseline gets the 18 price "
-             "features; the enhanced model gets those plus 10 sentiment features.")
+             "features; the enhanced model gets those plus 10 sentiment features "
+             "(12 and 22 in the exploratory run).")
     w.append("- **Majority guess:** the accuracy of always guessing whichever direction was more common "
              "in the test days. A model has to beat it to be worth anything.")
     w.append("- **Precision:** of the days the model called \"up\", the share that were up. "
@@ -340,10 +447,10 @@ def render(payload, scoring):
     w.append("- **Feature importance** is the random forest's own measure of how much each input was "
              "used. It says nothing about whether using it helped.")
     w.append("")
-    for number, run in enumerate(runs, start=1):
+    for number, run in enumerate(runs + exploratory, start=1):
         w.extend(run_section(run, number))
 
-    number = len(runs) + 1
+    number = len(all_runs) + 1
     w.append(f"## {number}. Company-naming titles: the keyword list")
     w.append("")
     w.append("A title \"names the company\" if it contains one of these as a whole word. "
@@ -395,6 +502,24 @@ def render(payload, scoring):
     number += 1
     w.append(f"## {number}. Limits of these results")
     w.append("")
+    head_range = headline["price_range"]
+    w.append("- **The test window's prices are outside what the model was trained on** "
+             "(found in the review of P2). The inputs include dollar-level prices: `prev_Open`, "
+             "`prev_High`, `prev_Low`, `prev_Close` and the two moving averages. In the headline run "
+             f"{headline['config']['ticker']}'s close was {head_range['train_close']['low']:.2f} to "
+             f"{head_range['train_close']['high']:.2f} in the training period and "
+             f"{head_range['test_close']['low']:.2f} to {head_range['test_close']['high']:.2f} in the "
+             f"test window. **{head_range['test_days_above_train_max']} of {head_range['test_days']} "
+             f"test days ({pct(head_range['share_above_train_max'])}) closed above the highest close "
+             "in the training period.** A random forest can't reason beyond the range it was trained "
+             "on, so on those days the price features carry little. That is a likely reason the "
+             f"price-only baseline predicts \"up\" on only {pct(headline['baseline']['predicted_up_share'])} "
+             "of test days and scores below the majority guess. Both models carry the same handicap, "
+             "so the comparison between them is still fair. But the result is \"sentiment didn't help "
+             "*this* model\", and this model is weak. Per run:")
+    w.append("")
+    w.extend("  " + line for line in price_range_table(all_runs))
+    w.append("")
     w.append("- **Two tickers, one model, no tuning.** The random forest runs as configured. "
              "A different model or features might behave differently; that wasn't tested here.")
     w.append("- **\"No measurable effect\" is not \"no effect\".** With about 600 test days the "
@@ -422,11 +547,53 @@ def render(payload, scoring):
     w.append("It needs `data/raw/fnspid/prices/KO.csv` and `NVDA.csv` (see `data/README.md`) "
              "and the committed daily score files in `data/processed/`.")
     w.append("")
+    w.append("To check that every run still gives the numbers committed at a git revision, "
+             "without writing anything:")
+    w.append("")
+    w.append("```bash")
+    w.append("./.venv/Scripts/python tools/p2_results.py --compare-with HEAD")
+    w.append("```")
+    w.append("")
     return "\n".join(w)
 
 
+def compare_with(revision, runs, settings):
+    """Check every run in the committed data file against a fresh run of it."""
+    committed = json.loads(git("show", f"{revision}:{settings['outputs']['data']}"))
+    fresh = {run["id"]: run for run in runs}
+    ignore = {"seconds"}
+    failures = 0
+    for old in committed["runs"]:
+        new = fresh.get(old["id"])
+        if new is None:
+            print(f"  {old['id']}: MISSING from the fresh runs")
+            failures += 1
+            continue
+        differing = [key for key in old
+                     if key not in ignore and old[key] != new.get(key)]
+        if differing:
+            failures += 1
+            print(f"  {old['id']}: DIFFERS in {differing}")
+        else:
+            print(f"  {old['id']}: identical "
+                  f"({len([k for k in old if k not in ignore])} fields, "
+                  "every number, date and feature importance)")
+    added = [run_id for run_id in fresh
+             if run_id not in {old["id"] for old in committed["runs"]}]
+    if added:
+        print(f"  not in {revision} (new): {added}")
+    return failures
+
+
 def main():
+    parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
+    parser.add_argument(
+        "--compare-with", metavar="REVISION",
+        help="write nothing; check every run against the data file at this git revision")
+    args = parser.parse_args()
+
     settings = yaml.safe_load(SETTINGS_FILE.read_text(encoding="utf-8"))
+    settings["interval"] = interval_settings(load_config("classification"))
     started = time.perf_counter()
 
     runs = []
@@ -435,10 +602,20 @@ def main():
         run = one_run(spec, settings)
         runs.append(run)
         d = run["accuracy_difference"]
+        if run["exploratory"]:
+            print("  (exploratory)")
         print(f"  test days {run['split']['test']}, majority {pct(run['majority_guess_accuracy'])}, "
               f"baseline {pct(run['baseline']['accuracy'])}, enhanced {pct(run['enhanced']['accuracy'])}, "
               f"difference {points(d['difference'])} ({points(d['low'])} to {points(d['high'])}) "
               f"-> {run['verdict']}")
+
+    if args.compare_with:
+        print(f"Comparing with {settings['outputs']['data']} at {args.compare_with}:")
+        failures = compare_with(args.compare_with, runs, settings)
+        if failures:
+            raise SystemExit(f"STOP: {failures} run(s) differ from {args.compare_with}.")
+        print("All committed runs reproduce exactly.")
+        return
 
     usable = runs[0]["row_counts"]["modelling_rows"]
     if usable < settings["minimum_usable_days"]:

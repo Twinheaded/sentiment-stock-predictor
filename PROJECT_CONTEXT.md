@@ -22,6 +22,13 @@ one exploratory run (§5), and a `.gitattributes` rule now stops Git converting 
 endings in `data/processed/*.csv` (§2, Caution). No classification number moved. The
 regression pipeline is still as P2 left it; Phases B to D change it.
 
+**Updated 18 Nov 2026 by P3 Phase B (PHI-173, the forecaster measured as found):** the
+forecaster now has a seed (`regression.seed`), reports its test error in dollars next to a
+naive forecast, and no longer raises the Keras `input_shape` warning (AUD-022). **Both
+leaks of AUD-004 are still in place on purpose**: the scaler is fit on every row and early
+stopping watches the test set. The as-found numbers are in
+`docs/analysis/p3-regression-as-found.json` (§5). Phase C removes the leaks.
+
 Everything here was observed on this laptop on 8 Nov 2026 unless marked *estimate* or
 dated otherwise. File references are `path:line` at `2b3f24d` unless a line says P2;
 P2 moved lines in `main.py` and rewrote `src/features/engineering.py` and
@@ -87,6 +94,9 @@ The classification verbs take `--ticker NVDA` to use another ticker than the con
 The four result runs, the exploratory run (P3) and the report come from
 `./.venv/Scripts/python tools/p2_results.py`. Add `--compare-with HEAD` to write nothing
 and check every committed run's numbers against a fresh run.
+The forecaster's five-seed record comes from
+`./.venv/Scripts/python tools/p3_regression.py --label as-found` (P3; it reads the cached
+IBM price file and never downloads).
 
 Headless runs: set `MPLBACKEND=Agg` (plots call `plt.show()` and are never saved).
 `PYTHONUTF8=1` is no longer needed; `main.py:30-34` forces UTF-8 output.
@@ -326,6 +336,38 @@ from both models (`exclude_features` in the config, empty by default), leaving 1
 baseline and 22 enhanced features: majority guess 50.7%, baseline 50.8%, enhanced 51.5%,
 difference +0.7 points (95% interval −3.5 to +5.0). The interval includes zero: no lead.
 
+### P3 Phase B status (18 Nov 2026, PHI-173): the forecaster as found
+
+Both AUD-004 leaks are still in place here. These numbers are the "before".
+
+| Run | Result |
+|---|---|
+| `pytest` | `96 passed` (13 new tests in `tests/test_p3_regression.py`) |
+| `tools/p3_regression.py --label as-found` | exit 0, 90 s; wrote `docs/analysis/p3-regression-as-found.json` |
+| `main.py regression-predict` / `regression-test` / `regression-ensemble` | exit 0 each; no `input_shape` warning; no download |
+| `compare .baseline/phi173a .baseline/phi173b` | all 6 regression data artifacts identical (the loader is untouched); classification artifacts identical apart from the `proba` rounding noted above |
+
+Data: IBM, 1,006 price rows → 987 after the indicator warm-up → 923 samples (60 days in,
+5 days out) → 738 train / 185 test, no validation set. Test targets run 2023-03-31 to
+2023-12-29. Close in the training rows: 71.11 to 135.70; 300 of the 925 test targets
+(32.4%) sit above the training maximum.
+
+Test error in dollars over all 5 forecast days (GRU as configured):
+
+| Seed | MAE | RMSE | Epochs run |
+|---|---|---|---|
+| 42 | 2.16 | 2.71 | 14 |
+| 43 | 2.49 | 3.08 | 12 |
+| 44 | 2.52 | 3.23 | 10 |
+| 45 | 2.60 | 3.17 | 10 |
+| 46 | 2.06 | 2.60 | 16 |
+| **Mean** | **2.37** | | |
+| Naive forecast (each day = the last known close) | 1.80 | 2.31 | |
+
+The forecaster's error is above the naive forecast's on all five seeds, even with both
+leaks helping it. Repeatability: seed 42 run twice gives identical predictions, and
+`main.py regression-predict` in a separate process gives the same $2.16.
+
 ---
 
 ## 6. July audit findings: status
@@ -355,7 +397,7 @@ Fixed = the defect is gone. Open = still present. Obsolete = the code it lived i
 | AUD-019 "significantly IMPROVED" | Low | **Fixed** (P3 Phase A) | `train-models` prints the paired interval and the verdict from PHI-172's rule (`src/evaluation/comparison.py`); no threshold is left in `main.py`. The interval's settings live in `configs/config.yaml` (`interval_level`, `interval_resamples`, `interval_seed`), read by both `train-models` and `tools/p2_results.py`. Before: `✓ Conclusion: Sentiment features significantly IMPROVED performance.` After: `Verdict: no measurable effect` (§5) |
 | AUD-020 duplicate price cache | Low | **Fixed** | `find` → one `IBM_2020-01-01_2023-12-31.csv`, under `data/raw/data_cache/` |
 | AUD-021 Alpha Vantage truncation | Med | **Superseded by P2** (the pipeline no longer reads this data; KO now has 598 test days) | daily rows/coverage: IBM-2023 181 (2023-05-17→12-31), IBM-2024 248, KO-"2018–2023" 83 (2023-10-09→12-31), KO-2023–2024 155 (2024-07-23→12-31) |
-| AUD-022 Keras `input_shape` | Low | **Open** | `src/models/regression.py:34,36,38`; warning printed by all three regression verbs today |
+| AUD-022 Keras `input_shape` | Low | **Fixed** (P3 Phase B) | `create_dl_model` in `src/models/regression.py` declares the shape with an `Input` object. Before: `UserWarning: Do not pass an input_shape/input_dim argument to a layer…`. After: `test_building_the_model_raises_no_input_shape_warning` passes for LSTM, GRU and RNN, and the three regression verbs print no such warning |
 
 Totals on 8 Nov: 11 fixed, 1 obsolete, 10 open. **After P2: 11 fixed, 1 obsolete,
 1 superseded (AUD-021), 9 open** (AUD-002, 004, 008, 014, 015, 016, 017, 019, 022).
@@ -368,8 +410,8 @@ Totals on 8 Nov: 11 fixed, 1 obsolete, 10 open. **After P2: 11 fixed, 1 obsolete
 | NEW-02 | High | **Changed by P2, still open.** Classification no longer uses yfinance, so its numbers no longer drift. But FNSPID prices are gitignored, so a clone must rebuild them (a 590 MB download, `data/README.md`) before `train-models` runs. Regression is as found. *As found:* **A fresh clone can't reproduce the numbers.** Price caches are gitignored, so a clone downloads from yfinance, which now returns dividend-adjusted prices ~2.5% lower than the 2025 cache (volume identical). Baseline AUC becomes 0.2917 instead of 0.3000. | `.gitignore:27-28`; clean-export run; max relative price difference 0.0253. Breaks shipped #1 and M3a's "clone and run to identical numbers" |
 | NEW-03 | Low | **Fixed in P2** (every trading day is kept; lags and indicators count trading days; weekend and holiday articles feed the next trading day). *As found:* The inner join skips days. Indicators and lags are computed over joined rows, not trading days, and 6 of 150 "next-day" targets span 2 trading days. 30 of 181 sentiment days (weekends/holidays) are dropped, not rolled forward. | `src/features/engineering.py:79-85,140-145`; gap counts {1: 144, 2: 6} |
 | NEW-04 | Med | No run is logged and no plot is saved. Metrics go to stdout only; plots call `plt.show()` with no `savefig`. There is nothing on disk for the README to cite. | `src/evaluation/visualization.py:77,172`; no writes under `artifacts/` |
-| NEW-05 | Med | Regression reports only MinMax-scaled metrics, and `regression-test` labels test-set metrics as "validation". No dollar-scale test metric exists. | `main.py:388-393` |
-| NEW-06 | Low | TensorFlow training is unseeded. Early stopping landed on epoch 13 today (July: 17; M3a: 20 vs 10). | today's logs |
+| NEW-05 | Med | Regression reports only MinMax-scaled metrics, and `regression-test` labels test-set metrics as "validation". No dollar-scale test metric exists. **Half fixed by P3 Phase B:** all three verbs now print test MAE and RMSE in dollars next to the naive forecast's (`src/models/forecaster.py`, `src/evaluation/regression_metrics.py`). The "validation" label in `regression-test` is still the test set until Phase C. | `run_regression_test` in `main.py` |
+| NEW-06 | Low | TensorFlow training was unseeded. Early stopping landed on epoch 13 on 8 Nov (July: 17; M3a: 20 vs 10). **Fixed by P3 Phase B:** `set_seed` in `src/models/forecaster.py` seeds Python, NumPy and TensorFlow from `regression.seed` and switches on TensorFlow's deterministic ops. Seed 42 run twice gives identical predictions (largest difference $0.000000). | `docs/analysis/p3-regression-as-found.json`, `repeat_check` |
 | NEW-07 | Low | **Changed by P2.** The daily file is rewritten byte-identically; `docs/analysis/p2-scoring-stats.json` (timings) is what dirties the repo now. *As found:* `analyze-sentiment` overwrites a tracked file, so following the docs dirties the repo. | `src/config/loader.py:84-85` + `.gitignore:40` |
 | NEW-08 | Low | **Obsolete after P2** (the collector is unused). *As found:* `relevance_score` is collected and never used; 57.6% of IBM-2023 articles score below 0.10 relevance. | `src/sentiment/collector.py:139`; `docs/analysis/finbert-vs-ensemble.md` |
 | NEW-09 | Low | `test_data_processor` needs live internet (yfinance), so the suite fails offline. Since P2, `test_entrypoint_survives_piped_output` also needs the local FNSPID price file, and one FinBERT test skips when the model isn't cached. | `tests/test_data_processor.py:18-25` |
@@ -464,7 +506,7 @@ below no longer exists. The notes below are kept as the 8 Nov record.
 
 ### M4 — leakage fix (PHI-77)
 
-- **Still right:** both leaks exist exactly as described (AUD-004), and AUD-022 still fires.
+- **Still right:** both leaks exist exactly as described (AUD-004). AUD-022 was fixed by P3 Phase B.
 - **Changed:** file and line references are stale (`data_processor.py` → `src/data/loader.py`,
   `regression_main.py` → `main.py` handlers). Verify commands use `phil_venv` and
   `-m regression_model_predict_stock_price…`, which no longer exist. The "shared M3

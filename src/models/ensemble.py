@@ -6,12 +6,14 @@ from datetime import timedelta
 import pandas_ta as ta
 
 from src.data.loader import load_and_process_data
-from src.models.regression import create_dl_model
+from src.models.forecaster import (
+    evaluate_forecaster,
+    format_test_report,
+    settings_from_config,
+    train_forecaster,
+)
 from src.evaluation.visualization import plot_backtest_and_forecast_ensemble
 from src.config.loader import load_config
-
-# Keras callbacks (might be useful here too)
-from tensorflow.keras.callbacks import EarlyStopping, ReduceLROnPlateau
 
 config = load_config("regression")
 
@@ -39,36 +41,20 @@ def run_ensemble_prediction():
         split_by_date=use_split_by_date_for_ensemble,
         shuffle=not use_split_by_date_for_ensemble
     )
-    n_features = data["X_train"].shape[2]
-
     # 2. Create and train the Deep Learning model
-    dl_model = create_dl_model(
-        n_layers=config.N_LAYERS,
-        layer_size=config.LAYER_SIZE,
-        layer_type=config.LAYER_TYPE,
-        input_shape=(data["X_train"].shape[1], n_features),
-        output_sequence_length=config.LOOKUP_STEP,
-        learning_rate=config.LEARNING_RATE,
-        dropout_rate=config.DROPOUT_RATE
-    )
-
-    # Add Callbacks for DL training
-    callbacks = []
-    if config.EARLY_STOPPING:
-        callbacks.append(EarlyStopping(monitor='val_loss', patience=config.PATIENCE, restore_best_weights=True))
-    if config.LEARNING_RATE > 1e-6:
-        callbacks.append(ReduceLROnPlateau(monitor='val_loss', factor=0.1, patience=3, verbose=1, min_lr=1e-7))
-
-    history = dl_model.fit(
-        data["X_train"], data["y_train"],
-        batch_size=config.BATCH_SIZE,
-        epochs=config.EPOCHS,
-        validation_data=(data["X_test"], data["y_test"]),
-        callbacks=callbacks,
-        shuffle=not use_split_by_date_for_ensemble,
-        verbose=1
-    )
+    # AS FOUND (AUD-004): early stopping still watches the test set here.
+    # P3 Phase B only makes the run measurable; Phase C removes the leak.
+    print(f"Seed: {config.SEED}")
+    dl_model, _ = train_forecaster(
+        data["X_train"], data["y_train"], data["X_test"], data["y_test"],
+        **settings_from_config(
+            config, shuffle=not use_split_by_date_for_ensemble))
     print("Deep Learning model trained.")
+    # The network alone, scored on the test set. The SARIMA part is fitted on
+    # training residuals and is never scored on the test set.
+    print(format_test_report(evaluate_forecaster(
+        dl_model, data["X_test"], data["y_test"],
+        config.FEATURE_COLUMNS, data["scalers"]["Close"])))
 
     # 3. Calculate residuals from the DL model's training predictions
     train_predictions_scaled = dl_model.predict(data["X_train"])

@@ -138,6 +138,9 @@ regression:
   dropout_rate: 0.2
 
   # --- Training ---
+  # Seeds Python, NumPy and TensorFlow before every training run, so a run
+  # can be repeated. tools/p3_regression.yaml lists the seeds for the report.
+  seed: 42
   batch_size: 32
   epochs: 50
   optimizer: adam

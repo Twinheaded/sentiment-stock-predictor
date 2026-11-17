@@ -1,0 +1,18 @@
+# Settings for tools/p3_regression.py (P3, PHI-173).
+#
+# The forecaster itself is configured in configs/config.yaml (`regression`).
+# This file only says which seeds to run and where the records go.
+# The seeds and the claim rule were fixed on PHI-173 on 17 Nov 2026, before
+# any P3 number existed. Don't edit them after seeing results.
+
+# One run of a neural network can be lucky, so every number is reported for
+# each of these seeds and as their mean.
+seeds: [42, 43, 44, 45, 46]
+
+# This seed is run twice first. The two runs must give the same numbers, or
+# the remaining variation is measured and recorded.
+repeat_seed: 42
+
+outputs:
+  as-found: docs/analysis/p3-regression-as-found.json
+  honest: docs/analysis/p3-regression-honest.json

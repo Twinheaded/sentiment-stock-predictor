@@ -1,6 +1,6 @@
 import tensorflow as tf
 from tensorflow.keras.models import Sequential
-from tensorflow.keras.layers import LSTM, GRU, SimpleRNN, Dense, Dropout
+from tensorflow.keras.layers import LSTM, GRU, SimpleRNN, Dense, Dropout, Input
 from tensorflow.keras.metrics import RootMeanSquaredError
 from tensorflow.keras.optimizers import Adam
 
@@ -21,29 +21,25 @@ def create_dl_model(n_layers: int, layer_size: int, layer_type: str, input_shape
         A compiled TensorFlow Keras model.
     """
     model = Sequential()
-    
+
+    # The input's shape is declared once, with an Input object. Passing
+    # `input_shape` to the first recurrent layer instead makes Keras 3 warn
+    # (AUD-022).
+    model.add(Input(shape=input_shape))
+
+    recurrent_layers = {'LSTM': LSTM, 'GRU': GRU, 'RNN': SimpleRNN}
+    if layer_type.upper() not in recurrent_layers:
+        raise ValueError(
+            f"unknown layer_type {layer_type!r}; expected one of "
+            f"{sorted(recurrent_layers)}")
+    recurrent_layer = recurrent_layers[layer_type.upper()]
+
     # Add the recurrent layers
     for i in range(n_layers):
         # The 'return_sequences' parameter needs to be True for all but the last recurrent layer
         # This is because subsequent recurrent layers need a sequence as input, not a single vector.
         return_sequences = (i < n_layers - 1)
-        
-        if i == 0:
-            # The first layer needs the input_shape parameter
-            if layer_type.upper() == 'LSTM':
-                model.add(LSTM(layer_size, return_sequences=return_sequences, input_shape=input_shape))
-            elif layer_type.upper() == 'GRU':
-                model.add(GRU(layer_size, return_sequences=return_sequences, input_shape=input_shape))
-            elif layer_type.upper() == 'RNN':
-                model.add(SimpleRNN(layer_size, return_sequences=return_sequences, input_shape=input_shape))
-        else:
-            # Subsequent layers do not need the input_shape parameter
-            if layer_type.upper() == 'LSTM':
-                model.add(LSTM(layer_size, return_sequences=return_sequences))
-            elif layer_type.upper() == 'GRU':
-                model.add(GRU(layer_size, return_sequences=return_sequences))
-            elif layer_type.upper() == 'RNN':
-                model.add(SimpleRNN(layer_size, return_sequences=return_sequences))
+        model.add(recurrent_layer(layer_size, return_sequences=return_sequences))
 
         # Add a dropout layer for regularization to prevent overfitting.
         # This randomly sets a fraction of input units to 0 at each update during training.

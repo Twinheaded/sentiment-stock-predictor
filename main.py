@@ -286,12 +286,15 @@ def step_3_train_models():
 # different START_DATE).
 
 def run_regression_predict():
-    """Train the DL model, then plot backtest + future forecast."""
-    from tensorflow.keras.callbacks import EarlyStopping, ReduceLROnPlateau
-
+    """Train the DL model, report test metrics, then plot backtest + forecast."""
     from src.data.loader import load_and_process_data
     from src.evaluation.visualization import plot_backtest_and_forecast
-    from src.models.regression import create_dl_model
+    from src.models.forecaster import (
+        evaluate_forecaster,
+        format_test_report,
+        settings_from_config,
+        train_forecaster,
+    )
 
     reg_config = load_config("regression")
 
@@ -310,39 +313,27 @@ def run_regression_predict():
     if not reg_config.SPLIT_BY_DATE:
         print("Warning: Running prediction/backtest plot with SPLIT_BY_DATE=False. Backtest plot dates might not be sequential if SHUFFLE=True.")
 
-    n_features = data["X_train"].shape[2]
-    model = create_dl_model(
-        n_layers=reg_config.N_LAYERS,
-        layer_size=reg_config.LAYER_SIZE,
-        layer_type=reg_config.LAYER_TYPE,
-        input_shape=(data["X_train"].shape[1], n_features),
-        output_sequence_length=reg_config.LOOKUP_STEP,
-        learning_rate=reg_config.LEARNING_RATE,
-        dropout_rate=reg_config.DROPOUT_RATE
-    )
-
-    callbacks = []
-    if reg_config.EARLY_STOPPING:
-        callbacks.append(EarlyStopping(monitor='val_loss', patience=reg_config.PATIENCE, restore_best_weights=True))
-    callbacks.append(ReduceLROnPlateau(monitor='val_loss', factor=0.1, patience=3, verbose=1, min_lr=1e-7))
-
-    model.fit(
-        data["X_train"], data["y_train"],
-        batch_size=reg_config.BATCH_SIZE,
-        epochs=reg_config.EPOCHS,
-        validation_data=(data["X_test"], data["y_test"]),
-        callbacks=callbacks,
-        shuffle=reg_config.SHUFFLE
-    )
+    # AS FOUND (AUD-004): early stopping still watches the test set here.
+    # P3 Phase B only makes the run measurable; Phase C removes the leak.
+    print(f"Seed: {reg_config.SEED}")
+    model, _ = train_forecaster(
+        data["X_train"], data["y_train"], data["X_test"], data["y_test"],
+        **settings_from_config(reg_config))
+    print(format_test_report(evaluate_forecaster(
+        model, data["X_test"], data["y_test"],
+        reg_config.FEATURE_COLUMNS, data["scalers"]["Close"])))
     plot_backtest_and_forecast(model, data, reg_config)
 
 
 def run_regression_test():
     """Run the hyperparameter experiment sweep."""
-    from tensorflow.keras.callbacks import EarlyStopping, ReduceLROnPlateau
-
     from src.data.loader import load_and_process_data
-    from src.models.regression import create_dl_model
+    from src.models.forecaster import (
+        evaluate_forecaster,
+        format_test_report,
+        settings_from_config,
+        train_forecaster,
+    )
 
     reg_config = load_config("regression")
 
@@ -358,49 +349,46 @@ def run_regression_test():
         shuffle=reg_config.SHUFFLE,
         split_by_date=reg_config.SPLIT_BY_DATE
     )
-    n_features = data["X_train"].shape[2]
     results = []
-
-    callbacks = []
-    if reg_config.EARLY_STOPPING:
-        callbacks.append(EarlyStopping(monitor='val_loss', patience=reg_config.PATIENCE, restore_best_weights=True))
-    if reg_config.LEARNING_RATE > 1e-6:  # Add Plateau only if LR is not already super small
-        callbacks.append(ReduceLROnPlateau(monitor='val_loss', factor=0.1, patience=3, verbose=1, min_lr=1e-7))
+    print(f"Seed: {reg_config.SEED}")
 
     for exp_config in reg_config.EXPERIMENTS:
         print(f"--- Running Experiment: {exp_config['name']} ---")
-        model = create_dl_model(
-            n_layers=exp_config["n_layers"],
-            layer_size=exp_config["layer_size"],
-            layer_type=exp_config["layer_type"],
-            input_shape=(reg_config.N_STEPS, n_features),
-            output_sequence_length=reg_config.LOOKUP_STEP,
-            learning_rate=reg_config.LEARNING_RATE,
-            dropout_rate=reg_config.DROPOUT_RATE
-        )
-        history = model.fit(
-            data["X_train"], data["y_train"],
-            batch_size=exp_config["batch_size"],
-            epochs=exp_config["epochs"],
-            validation_data=(data["X_test"], data["y_test"]),
-            callbacks=callbacks,
-            shuffle=reg_config.SHUFFLE,
-            verbose=0
-        )
-        final_val_loss = history.history['val_loss'][-1]
-        final_val_mae = history.history['val_mae'][-1]
-        final_val_rmse = history.history['val_rmse'][-1]
+        # AS FOUND (AUD-004, NEW-05): the "validation" data is the test set.
+        # Phase C gives early stopping a real validation set.
+        model, record = train_forecaster(
+            data["X_train"], data["y_train"], data["X_test"], data["y_test"],
+            verbose=0,
+            **settings_from_config(
+                reg_config,
+                n_layers=exp_config["n_layers"],
+                layer_size=exp_config["layer_size"],
+                layer_type=exp_config["layer_type"],
+                batch_size=exp_config["batch_size"],
+                epochs=exp_config["epochs"]))
+        final_val_loss = record["val_loss"][-1]
+        final_val_mae = record["val_mae_scaled"][-1]
+        final_val_rmse = record["val_rmse_scaled"][-1]
         print(f"Final Validation Loss: {final_val_loss:.4f}")
         print(f"Final Validation MAE: {final_val_mae:.4f}")
         print(f"Final Validation RMSE: {final_val_rmse:.4f}")
+        evaluation = evaluate_forecaster(
+            model, data["X_test"], data["y_test"],
+            reg_config.FEATURE_COLUMNS, data["scalers"]["Close"])
+        print(format_test_report(evaluation))
         results.append({
             "name": exp_config['name'],
             "validation_loss": final_val_loss,
             "validation_mae": final_val_mae,
-            "validation_rmse": final_val_rmse
+            "validation_rmse": final_val_rmse,
+            "test_mae_dollars": evaluation["model"]["mae"],
+            "test_rmse_dollars": evaluation["model"]["rmse"],
+            "naive_mae_dollars": evaluation["naive"]["mae"],
         })
     print("\n--- Experiment Results ---")
-    results_df = pd.DataFrame(results, columns=['name', 'validation_loss', 'validation_mae', 'validation_rmse'])
+    results_df = pd.DataFrame(results, columns=[
+        'name', 'validation_loss', 'validation_mae', 'validation_rmse',
+        'test_mae_dollars', 'test_rmse_dollars', 'naive_mae_dollars'])
     results_df = results_df.sort_values(by="validation_loss")
     print(results_df)
 

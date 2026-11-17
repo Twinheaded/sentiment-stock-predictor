@@ -66,6 +66,7 @@ EXPECTED_TYPES = {
         "LAYER_SIZE": int,
         "LAYER_TYPE": str,
         "DROPOUT_RATE": float,
+        "SEED": int,
         "BATCH_SIZE": int,
         "EPOCHS": int,
         "OPTIMIZER": str,

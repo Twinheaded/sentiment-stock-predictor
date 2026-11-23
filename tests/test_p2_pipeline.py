@@ -505,7 +505,8 @@ def test_interactions_use_todays_score_and_yesterdays_prices():
 def test_split_is_chronological_72_8_20_and_reports_its_dates():
     merged = _merged_frame(n_days=260, no_news_positions=())
     data = StockFeatureEngineer().prepare_modeling_data(
-        merged, test_size=0.2, validation_size=0.1, scale=True)
+        merged, test_size=0.2, validation_size=0.1, scale=True,
+        split_leftover="train")
     n = data["row_counts"]["modelling_rows"]
     n_test = int(n * 0.2)
     n_val = int((n - n_test) * 0.1)

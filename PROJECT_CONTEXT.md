@@ -29,6 +29,13 @@ leaks of AUD-004 are still in place on purpose**: the scaler is fit on every row
 stopping watches the test set. The as-found numbers are in
 `docs/analysis/p3-regression-as-found.json` (§5). Phase C removes the leaks.
 
+**Updated 24 Nov 2026 by P3 Phase C (PHI-173, the leaks fixed):** AUD-004 is fixed. Both
+pipelines split through one function (`src/data/splitting.py`); the forecaster's scalers
+are fit on training rows only; early stopping and the learning-rate schedule watch a
+validation set; each earlier part gives up 4 samples at its boundary; the random-split
+option is gone. The Phase B paragraph above describes the state at commit `309a8cb`.
+The honest numbers are in `docs/analysis/p3-regression-honest.json` (§5).
+
 Everything here was observed on this laptop on 8 Nov 2026 unless marked *estimate* or
 dated otherwise. File references are `path:line` at `2b3f24d` unless a line says P2;
 P2 moved lines in `main.py` and rewrote `src/features/engineering.py` and
@@ -368,6 +375,42 @@ The forecaster's error is above the naive forecast's on all five seeds, even wit
 leaks helping it. Repeatability: seed 42 run twice gives identical predictions, and
 `main.py regression-predict` in a separate process gives the same $2.16.
 
+### P3 Phase C status (24 Nov 2026, PHI-173): the leaks fixed
+
+| Run | Result |
+|---|---|
+| `pytest` | `151 passed` (55 new test cases in `tests/test_p3_leakage.py`) |
+| `tools/p3_regression.py --label honest` | exit 0; wrote `docs/analysis/p3-regression-honest.json`; the tool confirmed the test samples are the same 185 as the as-found record |
+| `main.py regression-predict` / `regression-test` / `regression-ensemble` | exit 0 each; no `input_shape` warning; no download |
+| `tools/p2_results.py --compare-with HEAD` | all five committed classification runs identical |
+| `compare .baseline/phi172 .baseline/phi173c` | every classification artifact identical apart from the `train-models` stdout and the two `proba` files (2.220e-16, inside the accepted 1e-15 band). `reg_test_dates.npy` identical. The other regression data artifacts differ, as intended |
+
+**The split.** One function, `chronological_split` in `src/data/splitting.py`, serves both
+pipelines. It is told which side gets the odd sample when the test fraction doesn't
+divide the samples evenly (`split_leftover` in the config, no default). Classification
+says `train` and keeps KO at 2,154 / 239 / 598. The forecaster says `test` and keeps the
+same 185 test samples that were fixed before any P3 number existed. The two pipelines
+rounded differently before they shared a splitter; both rules were kept so that neither
+test set changed after results had been seen (Phil, 24 Nov).
+
+**The forecaster's data, honest:** 923 samples → 661 train / 69 validation / 185 test.
+8 samples are given up to the two gaps (4 at each boundary: forecast days minus 1).
+Scalers are fit on the first 725 rows (to the last training sample's last target day).
+
+Test error in dollars, same five seeds, same 185 test samples:
+
+| Seed | As found: MAE | Honest: MAE | As found: RMSE | Honest: RMSE |
+|---|---|---|---|---|
+| 42 | 2.16 | 2.74 | 2.71 | 3.39 |
+| 43 | 2.49 | 2.90 | 3.08 | 3.59 |
+| 44 | 2.52 | 2.70 | 3.23 | 3.28 |
+| 45 | 2.60 | 2.75 | 3.17 | 3.45 |
+| 46 | 2.06 | 2.58 | 2.60 | 3.22 |
+| **Mean** | **2.37** | **2.73** | **2.96** | **3.39** |
+| Naive forecast | 1.80 | 1.80 | 2.31 | 2.31 |
+
+The honest forecaster does not beat the naive forecast on any of the five seeds.
+
 ---
 
 ## 6. July audit findings: status
@@ -379,7 +422,7 @@ Fixed = the defect is gone. Open = still present. Obsolete = the code it lived i
 | AUD-001 plaintext API keys | High | **Fixed** | `api_keys.py` absent; `git log --all -- api_keys.py` empty (never committed); key read from env at `main.py:77`; provider revocation confirmed by Phil on PHI-73 (2 Aug) |
 | AUD-002 fabricated README results | High | **Open** | `README.md:486-500` still shows Acc 0.5234/0.5678; `:530-531` MAE ~$2.34, RMSE ~$3.67; today's run: Acc 0.4348 both |
 | AUD-003 Windows Unicode crash | High | **Fixed** | `main.py:30-34` reconfigures stdout/stderr; `test_entrypoint_survives_piped_output` passed with `PYTHONUTF8` removed |
-| AUD-004 regression leakage | High | **Open** | scaler fit on the full series `src/data/loader.py:68-72`; test set as validation `main.py:331`, `main.py:383`, `src/models/ensemble.py:66` |
+| AUD-004 regression leakage | High | **Fixed** (P3 Phase C) | Was: scaler fit on the full series; test set passed as validation data by all three verbs. Now: `build_forecaster_data` in `src/data/loader.py` fits every scaler on the training rows only, and `train_forecaster` in `src/models/forecaster.py` takes training and validation data and no test data. A third, smaller leak is also closed: neighbouring parts shared target days, so each earlier part gives up 4 samples. Shown by `test_changing_test_period_prices_changes_nothing_before_it` and `test_no_earlier_part_shares_a_target_day_with_a_later_part` in `tests/test_p3_leakage.py` |
 | AUD-005 pytest collection error | High | **Fixed** | `pytest` → 7 collected, 7 passed |
 | AUD-006 toothless sentiment tests | Med | **Fixed** | `tests/test_sentiment_collector.py:13-23` bare asserts; no `PytestReturnNotNoneWarning` in today's run |
 | AUD-007 pandas 3 `fillna` no-ops | Med | **Obsolete** | host functions deleted in M3a (`2442804`); `grep fillna` over `src/ main.py tools/ tests/` → one comment only (`main.py:56`) |
@@ -410,7 +453,7 @@ Totals on 8 Nov: 11 fixed, 1 obsolete, 10 open. **After P2: 11 fixed, 1 obsolete
 | NEW-02 | High | **Changed by P2, still open.** Classification no longer uses yfinance, so its numbers no longer drift. But FNSPID prices are gitignored, so a clone must rebuild them (a 590 MB download, `data/README.md`) before `train-models` runs. Regression is as found. *As found:* **A fresh clone can't reproduce the numbers.** Price caches are gitignored, so a clone downloads from yfinance, which now returns dividend-adjusted prices ~2.5% lower than the 2025 cache (volume identical). Baseline AUC becomes 0.2917 instead of 0.3000. | `.gitignore:27-28`; clean-export run; max relative price difference 0.0253. Breaks shipped #1 and M3a's "clone and run to identical numbers" |
 | NEW-03 | Low | **Fixed in P2** (every trading day is kept; lags and indicators count trading days; weekend and holiday articles feed the next trading day). *As found:* The inner join skips days. Indicators and lags are computed over joined rows, not trading days, and 6 of 150 "next-day" targets span 2 trading days. 30 of 181 sentiment days (weekends/holidays) are dropped, not rolled forward. | `src/features/engineering.py:79-85,140-145`; gap counts {1: 144, 2: 6} |
 | NEW-04 | Med | No run is logged and no plot is saved. Metrics go to stdout only; plots call `plt.show()` with no `savefig`. There is nothing on disk for the README to cite. | `src/evaluation/visualization.py:77,172`; no writes under `artifacts/` |
-| NEW-05 | Med | Regression reports only MinMax-scaled metrics, and `regression-test` labels test-set metrics as "validation". No dollar-scale test metric exists. **Half fixed by P3 Phase B:** all three verbs now print test MAE and RMSE in dollars next to the naive forecast's (`src/models/forecaster.py`, `src/evaluation/regression_metrics.py`). The "validation" label in `regression-test` is still the test set until Phase C. | `run_regression_test` in `main.py` |
+| NEW-05 | Med | Regression reports only MinMax-scaled metrics, and `regression-test` labels test-set metrics as "validation". No dollar-scale test metric exists. **Half fixed by P3 Phase B:** all three verbs now print test MAE and RMSE in dollars next to the naive forecast's (`src/models/forecaster.py`, `src/evaluation/regression_metrics.py`). **Fixed by P3 Phase C:** the "validation" numbers in `regression-test` now come from the validation set, and the test set is scored separately in dollars. | `run_regression_test` in `main.py` |
 | NEW-06 | Low | TensorFlow training was unseeded. Early stopping landed on epoch 13 on 8 Nov (July: 17; M3a: 20 vs 10). **Fixed by P3 Phase B:** `set_seed` in `src/models/forecaster.py` seeds Python, NumPy and TensorFlow from `regression.seed` and switches on TensorFlow's deterministic ops. Seed 42 run twice gives identical predictions (largest difference $0.000000). | `docs/analysis/p3-regression-as-found.json`, `repeat_check` |
 | NEW-07 | Low | **Changed by P2.** The daily file is rewritten byte-identically; `docs/analysis/p2-scoring-stats.json` (timings) is what dirties the repo now. *As found:* `analyze-sentiment` overwrites a tracked file, so following the docs dirties the repo. | `src/config/loader.py:84-85` + `.gitignore:40` |
 | NEW-08 | Low | **Obsolete after P2** (the collector is unused). *As found:* `relevance_score` is collected and never used; 57.6% of IBM-2023 articles score below 0.10 relevance. | `src/sentiment/collector.py:139`; `docs/analysis/finbert-vs-ensemble.md` |
@@ -467,7 +510,7 @@ by P2 say so. The CV and case study still need rewording from P5's numbers (P6).
 | S15 | Classification splits chronological, scaler fit on training only | Supported | `StockFeatureEngineer.prepare_modeling_data` and `scale_features` in `src/features/engineering.py` (still true after P2; tested in `tests/test_p2_pipeline.py`) |
 | S16 | Default two GRU layers of 128, 60-day windows, 5-day forecast | Supported | `configs/config.yaml` regression section |
 | S17 | SARIMA fitted on training residuals, added back onto the forecast | Supported | `src/models/ensemble.py:73-99`; `src/evaluation/visualization.py:79` onward |
-| S18 | Regression early stopping monitored the test set (disclosed) | Supported | `main.py:331` (AUD-004) |
+| S18 | Regression early stopping monitored the test set (disclosed) | Supported historically; **fixed in P3** | Was `main.py:331` (AUD-004). Early stopping now watches a validation set. The before and after are measured in `docs/analysis/p3-regression-as-found.json` and `p3-regression-honest.json` |
 | S19 | "sklearn-style interface" actually trains with `train()` | Supported | `src/models/classification.py:126` |
 | S20 | "Fewer API calls after refactor": pending | Not yet | no evidence in repo or history; the card is correctly shown as pending |
 
@@ -506,7 +549,7 @@ below no longer exists. The notes below are kept as the 8 Nov record.
 
 ### M4 — leakage fix (PHI-77)
 
-- **Still right:** both leaks exist exactly as described (AUD-004). AUD-022 was fixed by P3 Phase B.
+- **Done by P3:** both leaks existed exactly as described (AUD-004) and were fixed in Phase C. AUD-022 was fixed in Phase B.
 - **Changed:** file and line references are stale (`data_processor.py` → `src/data/loader.py`,
   `regression_main.py` → `main.py` handlers). Verify commands use `phil_venv` and
   `-m regression_model_predict_stock_price…`, which no longer exist. The "shared M3

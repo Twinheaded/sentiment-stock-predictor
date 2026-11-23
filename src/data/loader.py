@@ -4,22 +4,27 @@ import pandas as pd
 import pandas_ta as ta
 import yfinance as yf
 from sklearn.preprocessing import MinMaxScaler
-from sklearn.model_selection import train_test_split
-from collections import deque
 
 from src.config.paths import SEQUENCE_CACHE_DIR
+from src.data.splitting import chronological_split
 
 def load_and_process_data(
     ticker,
     start_date,
     end_date,
-    n_steps=50,
-    feature_columns=['Open', 'High', 'Low', 'Close', 'Volume'],
-    test_size=0.2,
-    split_by_date=True,
-    shuffle=True,
-    lookup_step=1
+    *,
+    n_steps,
+    feature_columns,
+    lookup_step,
+    test_size,
+    validation_size,
+    split_leftover,
 ):
+    """Load the price history (cache first) and build the forecaster's data.
+
+    See ``build_forecaster_data`` for what comes back. Every setting is
+    required: the values live in configs/config.yaml, not here.
+    """
 
     # Repo-root-anchored, not CWD-relative (see config.paths)
     cache_folder = SEQUENCE_CACHE_DIR
@@ -46,92 +51,104 @@ def load_and_process_data(
 
         df.to_csv(filename, index_label='Date')
 
+    return build_forecaster_data(
+        df,
+        n_steps=n_steps,
+        feature_columns=feature_columns,
+        lookup_step=lookup_step,
+        test_size=test_size,
+        validation_size=validation_size,
+        split_leftover=split_leftover,
+    )
+
+
+def build_forecaster_data(df, *, n_steps, feature_columns, lookup_step,
+                          test_size, validation_size, split_leftover):
+    """Turn a price history into scaled train / validation / test sequences.
+
+    No leak from the test period (P3, PHI-173, fixing AUD-004):
+
+    * The samples are split in time order by ``chronological_split``.
+    * At each boundary the earlier part gives up ``lookup_step - 1`` samples,
+      so no sample in an earlier part shares a target day with a later part.
+    * Every scaler is fit on the TRAINING ROWS only: the rows up to the last
+      training sample's last target day. Later rows are transformed with
+      those scalers, so they can land outside 0..1.
+
+    Returns a dict with ``X_train``/``y_train``, ``X_val``/``y_val``,
+    ``X_test``/``y_test``, the ``scalers``, the original ``df``, and a
+    description of the split (``split``, ``gap``, ``scaler_fit_rows``,
+    ``sample_target_dates``, ``test_dates``).
+    """
+    if 'Close' not in feature_columns:
+        raise ValueError(
+            "feature_columns must include 'Close': the targets are scaled "
+            "closing prices")
+
     # Prepare result dictionary and handle missing values
     result = {'df': df.copy()} # Store original df before processing
+    df = df.copy()
 
-    # Calculate technical indicators using pandas_ta
+    # Calculate technical indicators using pandas_ta. Each one looks only at
+    # the past, so a later price never changes an earlier row.
     df['Return'] = df['Close'].pct_change()
     df.ta.sma(length=10, append=True, col_names=('SMA_10',))
     df.ta.ema(length=20, append=True, col_names=('EMA_20',))
     df.ta.rsi(length=14, append=True, col_names=('RSI_14',))
-    
+
     # The first few rows will have NaN values, so we fill them forward
     df.ffill(inplace=True)
     df.dropna(inplace=True) # Drop any remaining NaNs at the beginning
-    
+
     # We need the dates from the processed dataframe to align with sequences
     processed_dates = df.index
 
+    # --- Split the samples before anything is scaled ---
+    # Sample i reads rows i .. i + n_steps - 1 and predicts the closes of
+    # rows i + n_steps .. i + n_steps + lookup_step - 1.
+    n_samples = len(df) - n_steps - lookup_step + 1
+    gap = lookup_step - 1
+    train, validation, test = chronological_split(
+        n_samples, test_size=test_size, validation_size=validation_size,
+        gap=gap, leftover=split_leftover)
 
-
-    # Scale features and store scalers
+    # --- Fit every scaler on the training rows only ---
+    scaler_fit_rows = train.stop + n_steps + lookup_step - 1
     scalers = {}
     for col in feature_columns:
         scaler = MinMaxScaler()
-        df[col] = scaler.fit_transform(df[[col]])
+        scaler.fit(df[[col]].iloc[:scaler_fit_rows])
+        df[col] = scaler.transform(df[[col]])
         scalers[col] = scaler
     result['scalers'] = scalers
-    
-    # Create sequences of data for the LSTM model
-    sequence_data = []
-    
 
-    # The date for a target 'y' corresponds to the *last* day of its sequence
-    # e.g., y[i] (target) corresponds to the date at index i + n_steps + lookup_step - 1
-    # We will just store the date for the *first* target day
-    sequence_dates = [] 
+    # --- Build the sequences ---
+    feature_values = df[feature_columns].values
+    close_values = df['Close'].values
+    X = np.array([feature_values[i: i + n_steps] for i in range(n_samples)])
+    y = np.array([close_values[i + n_steps: i + n_steps + lookup_step]
+                  for i in range(n_samples)])
+    # Every target day of every sample, shape (samples, lookup_step).
+    sample_target_dates = np.array([
+        processed_dates[i + n_steps: i + n_steps + lookup_step].values
+        for i in range(n_samples)])
 
-    
-    # Iterate over the dataframe to create sequences
-    for i in range(len(df) - n_steps - lookup_step + 1):
-        # The input sequence is the data for the last 'n_steps' days
-        input_sequence = df[feature_columns].iloc[i: i + n_steps].values
-        
-        # The target is a sequence of the next 'lookup_step' closing prices
-        target_sequence = df['Close'].iloc[i + n_steps: i + n_steps + lookup_step].values
-        
-        sequence_data.append((input_sequence, target_sequence))
-        
+    for name, part in (("train", train), ("val", validation), ("test", test)):
+        result[f"X_{name}"] = X[part.start:part.stop]
+        result[f"y_{name}"] = y[part.start:part.stop]
 
-        # The first target (y[i][0]) corresponds to the date at index [i + n_steps]
-        sequence_dates.append(processed_dates[i + n_steps])
-
-
-
-    # Convert to numpy arrays
-    X, y = [], []
-    for seq, target in sequence_data:
-        X.append(seq)
-        y.append(target)
-    X = np.array(X)
-    y = np.array(y)
-    
-    # Convert dates list to numpy array as well
-    sequence_dates = np.array(sequence_dates)
-
-
-    # Split data into training and testing sets
-    if split_by_date:
-        train_samples = int((1 - test_size) * len(X))
-        result["X_train"] = X[:train_samples]
-        result["y_train"] = y[:train_samples]
-        result["X_test"]  = X[train_samples:]
-        result["y_test"]  = y[train_samples:]
-        
-        result["test_dates"] = sequence_dates[train_samples:]
-
-        
-    else:
-        X_train, X_test, y_train, y_test, dates_train, dates_test = train_test_split(
-            X, y, sequence_dates, test_size=test_size, shuffle=shuffle
-        )
-        result["X_train"] = X_train
-        result["y_train"] = y_train
-        result["X_test"] = X_test
-        result["y_test"] = y_test
-        
-
-        result["test_dates"] = dates_test
-
+    # The date of each test sample's FIRST target day (used by the plots).
+    # Kept as pandas Timestamps, as before P3: the plots mix these with
+    # other Timestamps.
+    result["test_dates"] = np.array(
+        [processed_dates[i + n_steps] for i in test])
+    result["sample_target_dates"] = sample_target_dates
+    result["split"] = {"train": (train.start, train.stop),
+                       "validation": (validation.start, validation.stop),
+                       "test": (test.start, test.stop)}
+    result["gap"] = gap
+    result["scaler_fit_rows"] = scaler_fit_rows
+    result["rows_used"] = len(df)
+    result["first_row_date"] = processed_dates[0]
 
     return result

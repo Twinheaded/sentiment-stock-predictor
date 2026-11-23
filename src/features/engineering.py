@@ -28,6 +28,7 @@ from typing import Dict, List, Sequence, Tuple
 import numpy as np
 import pandas as pd
 from sklearn.preprocessing import RobustScaler, StandardScaler
+from src.data.splitting import chronological_split
 
 PRICE_COLUMNS = ["Open", "High", "Low", "Close", "Volume"]
 TARGETS = ("strict", "loose")
@@ -284,8 +285,14 @@ class StockFeatureEngineer:
         test_size: float = 0.2,
         validation_size: float = 0.1,
         scale: bool = True,
+        *,
+        split_leftover: str,
     ) -> Dict:
-        """Targets, features, chronological split and scaling."""
+        """Targets, features, chronological split and scaling.
+
+        ``split_leftover`` has no default: see ``src/data/splitting.py``.
+        This pipeline's config says "train".
+        """
         print(f"Building targets and features (target: {self.target})...")
         table, feature_columns, row_counts = self.build_feature_table(df)
         self.feature_columns = feature_columns
@@ -303,11 +310,12 @@ class StockFeatureEngineer:
         y = table["target"].astype("int64")
         dates = table["Date"]
 
-        n_samples = len(X)
-        n_test = int(n_samples * test_size)
-        n_train_val = n_samples - n_test
-        n_val = int(n_train_val * validation_size)
-        n_train = n_train_val - n_val
+        # The shared splitter (P3). One-day targets need no gap.
+        train, validation, _ = chronological_split(
+            len(X), test_size=test_size, validation_size=validation_size,
+            gap=0, leftover=split_leftover)
+        n_train = train.stop
+        n_train_val = validation.stop
 
         X_train, y_train = X.iloc[:n_train], y.iloc[:n_train]
         X_val, y_val = X.iloc[n_train:n_train_val], y.iloc[n_train:n_train_val]

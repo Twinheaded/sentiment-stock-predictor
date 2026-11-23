@@ -10,7 +10,8 @@ Before that it runs one seed twice, to check that a seed repeats.
 ``--label`` names the state of the pipeline being measured, and must match
 ``PIPELINE_STATE`` below, so a record can't be written under the wrong name:
 
-  as-found   the pipeline with both AUD-004 leaks still in place (Phase B)
+  as-found   the pipeline with both AUD-004 leaks still in place (Phase B,
+             written at commit 309a8cb; this code can no longer write it)
   honest     the pipeline after the leaks are fixed (Phase C)
 
 Writes one JSON file per label (see the YAML), holding every number plus a
@@ -49,9 +50,11 @@ from src.evaluation.regression_metrics import to_dollars  # noqa: E402
 
 SETTINGS_FILE = Path(__file__).with_suffix(".yaml")
 
-# The state of the pipeline this code measures. Phase C changes it to
-# "honest" in the same commit that fixes the leaks.
-PIPELINE_STATE = "as-found"
+# The state of the pipeline this code measures. Phase C changed it to
+# "honest" in the same commit that fixed the leaks. The as-found record was
+# written by this tool at commit 309a8cb (Phase B) and can't be rewritten
+# from here; check out that commit to reproduce it.
+PIPELINE_STATE = "honest"
 
 
 def sha256_file(path):
@@ -83,27 +86,31 @@ def load_data(cfg):
     return load_and_process_data(
         cfg.TICKER, cfg.START_DATE, cfg.END_DATE,
         n_steps=cfg.N_STEPS, feature_columns=cfg.FEATURE_COLUMNS,
-        lookup_step=cfg.LOOKUP_STEP, shuffle=cfg.SHUFFLE,
-        split_by_date=cfg.SPLIT_BY_DATE)
+        lookup_step=cfg.LOOKUP_STEP, test_size=cfg.TEST_SIZE,
+        validation_size=cfg.VALIDATION_SIZE,
+        split_leftover=cfg.SPLIT_LEFTOVER)
 
 
 def describe_data(cfg, data):
     """Row and sample counts, the test window, and the close's ranges."""
     close_scaler = data["scalers"]["Close"]
-    n_train, n_test = len(data["X_train"]), len(data["X_test"])
-    samples = n_train + n_test
-    span = cfg.N_STEPS + cfg.LOOKUP_STEP          # rows one sample touches
-    rows_used = samples + span - 1                # rows left after the warm-up
+    n_train, n_val, n_test = (len(data["X_train"]), len(data["X_val"]),
+                              len(data["X_test"]))
+    samples = len(data["sample_target_dates"])
+    rows_used = data["rows_used"]                 # rows left after the warm-up
+    train_stop = data["split"]["train"][1]
+    test_start = data["split"]["test"][0]
 
     raw = data["df"]
     close = raw["Close"].to_numpy(dtype="float64")[-rows_used:]
     dates = raw.index[-rows_used:]
 
-    # Rows up to the last training sample's last target day.
-    training_rows = close[: n_train + span - 1]
+    # Rows up to the last training sample's last target day: the rows the
+    # scalers are fit on.
+    training_rows = close[: data["scaler_fit_rows"]]
     # Every close a test sample is asked to predict.
     test_targets = to_dollars(data["y_test"], close_scaler)
-    first_target_row = n_train + cfg.N_STEPS
+    first_target_row = test_start + cfg.N_STEPS
     target_rows = close[first_target_row:]
 
     above = int((test_targets > training_rows.max()).sum())
@@ -112,12 +119,20 @@ def describe_data(cfg, data):
         "rows_after_indicator_warm_up": int(rows_used),
         "samples": int(samples),
         "train_samples": int(n_train),
-        "validation_samples": 0,
+        "validation_samples": int(n_val),
         "test_samples": int(n_test),
+        "split": {part: list(bounds) for part, bounds in data["split"].items()},
+        "gap_samples_at_each_boundary": int(data["gap"]),
+        "samples_given_up_to_the_gaps": int(samples - n_train - n_val - n_test),
+        "split_leftover": cfg.SPLIT_LEFTOVER,
         "sequence_days": int(cfg.N_STEPS),
         "forecast_days": int(cfg.LOOKUP_STEP),
-        "early_stopping_watches": "the test set (as found, AUD-004)",
-        "scaler_fit_on": "every row, test period included (as found, AUD-004)",
+        "early_stopping_watches": "the validation set",
+        "scaler_fit_on": (f"the first {data['scaler_fit_rows']} rows: up to the "
+                          "last training sample's last target day"),
+        "scaler_fit_rows": int(data["scaler_fit_rows"]),
+        "scaled_test_target_range": [float(data["y_test"].min()),
+                                     float(data["y_test"].max())],
         "test_window": {
             "first_sample_first_target_day": str(np.datetime64(data["test_dates"][0], "D")),
             "last_sample_first_target_day": str(np.datetime64(data["test_dates"][-1], "D")),
@@ -128,7 +143,7 @@ def describe_data(cfg, data):
             "training_rows": {
                 "rows": int(len(training_rows)),
                 "from": str(dates[0].date()),
-                "to": str(dates[n_train + span - 2].date()),
+                "to": str(dates[data["scaler_fit_rows"] - 1].date()),
                 "low": float(training_rows.min()),
                 "high": float(training_rows.max()),
             },
@@ -158,9 +173,9 @@ def one_seed(cfg, data, seed):
     )
 
     started = time.perf_counter()
-    # AS FOUND (AUD-004): early stopping watches the test set.
+    # Early stopping watches the validation set. The test set is only scored.
     model, record = train_forecaster(
-        data["X_train"], data["y_train"], data["X_test"], data["y_test"],
+        data["X_train"], data["y_train"], data["X_val"], data["y_val"],
         verbose=0, **settings_from_config(cfg, seed=seed))
     evaluation = evaluate_forecaster(
         model, data["X_test"], data["y_test"],
@@ -192,6 +207,31 @@ def repeat_check(cfg, data, seed):
         "test_mae": [first["test"]["mae"], second["test"]["mae"]],
         "test_rmse": [first["test"]["rmse"], second["test"]["rmse"]],
         "epochs_run": [first["epochs_run"], second["epochs_run"]],
+    }
+
+
+def same_test_samples(settings, description):
+    """Stop unless the test samples are the ones the as-found record scored."""
+    as_found_path = ROOT / settings["outputs"]["as-found"]
+    as_found = json.loads(as_found_path.read_text(encoding="utf-8"))["data"]
+    same_days = (description["test_sample_first_target_days"]
+                 == as_found["test_sample_first_target_days"])
+    ours = np.array(description["test_targets_dollars"])
+    theirs = np.array(as_found["test_targets_dollars"])
+    largest = (float(np.abs(ours - theirs).max())
+               if ours.shape == theirs.shape else float("inf"))
+    # The two records reach dollars through different scalers, so the targets
+    # agree to rounding, not to the last digit.
+    if not same_days or largest > 1e-3:
+        raise SystemExit(
+            "STOP: the test samples differ from the as-found record "
+            f"(same target days: {same_days}; largest target difference "
+            f"${largest:.6f}). Nothing written.")
+    return {
+        "compared_with": settings["outputs"]["as-found"],
+        "same_first_target_days": True,
+        "test_samples": len(description["test_sample_first_target_days"]),
+        "largest_target_difference_dollars": largest,
     }
 
 
@@ -238,7 +278,12 @@ def main():
     description = describe_data(cfg, data)
     print(f"{cfg.TICKER} {cfg.START_DATE} to {cfg.END_DATE}: "
           f"{description['price_rows']} rows, {description['samples']} samples, "
-          f"{description['train_samples']} train / {description['test_samples']} test")
+          f"{description['train_samples']} train / "
+          f"{description['validation_samples']} validation / "
+          f"{description['test_samples']} test")
+    test_sample_check = same_test_samples(settings, description)
+    print(f"  test samples: the same {test_sample_check['test_samples']} as the "
+          "as-found record")
 
     print(f"Repeat check: seed {settings['repeat_seed']} twice ...")
     repeat = repeat_check(cfg, data, settings["repeat_seed"])
@@ -281,6 +326,7 @@ def main():
                    for key, value in sorted(vars(cfg).items())},
         "settings": settings,
         "data": description,
+        "test_sample_check": test_sample_check,
         "repeat_check": repeat,
         "naive_forecast": naive,
         "runs": runs,

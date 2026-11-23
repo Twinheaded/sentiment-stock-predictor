@@ -290,6 +290,7 @@ def run_regression_predict():
     from src.data.loader import load_and_process_data
     from src.evaluation.visualization import plot_backtest_and_forecast
     from src.models.forecaster import (
+        describe_split,
         evaluate_forecaster,
         format_test_report,
         settings_from_config,
@@ -306,18 +307,17 @@ def run_regression_predict():
         n_steps=reg_config.N_STEPS,
         feature_columns=reg_config.FEATURE_COLUMNS,
         lookup_step=reg_config.LOOKUP_STEP,
-        shuffle=reg_config.SHUFFLE,
-        split_by_date=reg_config.SPLIT_BY_DATE
+        test_size=reg_config.TEST_SIZE,
+        validation_size=reg_config.VALIDATION_SIZE,
+        split_leftover=reg_config.SPLIT_LEFTOVER,
     )
 
-    if not reg_config.SPLIT_BY_DATE:
-        print("Warning: Running prediction/backtest plot with SPLIT_BY_DATE=False. Backtest plot dates might not be sequential if SHUFFLE=True.")
-
-    # AS FOUND (AUD-004): early stopping still watches the test set here.
-    # P3 Phase B only makes the run measurable; Phase C removes the leak.
+    # Early stopping and the learning-rate schedule watch the validation set.
+    # The test set is only scored, below.
     print(f"Seed: {reg_config.SEED}")
+    print(describe_split(data))
     model, _ = train_forecaster(
-        data["X_train"], data["y_train"], data["X_test"], data["y_test"],
+        data["X_train"], data["y_train"], data["X_val"], data["y_val"],
         **settings_from_config(reg_config))
     print(format_test_report(evaluate_forecaster(
         model, data["X_test"], data["y_test"],
@@ -329,6 +329,7 @@ def run_regression_test():
     """Run the hyperparameter experiment sweep."""
     from src.data.loader import load_and_process_data
     from src.models.forecaster import (
+        describe_split,
         evaluate_forecaster,
         format_test_report,
         settings_from_config,
@@ -346,18 +347,20 @@ def run_regression_test():
         n_steps=reg_config.N_STEPS,
         feature_columns=reg_config.FEATURE_COLUMNS,
         lookup_step=reg_config.LOOKUP_STEP,
-        shuffle=reg_config.SHUFFLE,
-        split_by_date=reg_config.SPLIT_BY_DATE
+        test_size=reg_config.TEST_SIZE,
+        validation_size=reg_config.VALIDATION_SIZE,
+        split_leftover=reg_config.SPLIT_LEFTOVER,
     )
     results = []
     print(f"Seed: {reg_config.SEED}")
+    print(describe_split(data))
 
     for exp_config in reg_config.EXPERIMENTS:
         print(f"--- Running Experiment: {exp_config['name']} ---")
-        # AS FOUND (AUD-004, NEW-05): the "validation" data is the test set.
-        # Phase C gives early stopping a real validation set.
+        # "Validation" below is the validation set, in scaled units. The test
+        # set is scored separately, in dollars (NEW-05).
         model, record = train_forecaster(
-            data["X_train"], data["y_train"], data["X_test"], data["y_test"],
+            data["X_train"], data["y_train"], data["X_val"], data["y_val"],
             verbose=0,
             **settings_from_config(
                 reg_config,

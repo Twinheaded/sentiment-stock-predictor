@@ -8,10 +8,9 @@ Two functions, used by all three regression verbs in ``main.py`` and by
 * ``evaluate_forecaster`` scores a trained network on the test set, in
   dollars, next to the naive forecast.
 
-PHASE B NOTE (as found). The callers still pass the TEST set as the data
-early stopping watches, and the scaler is still fit on the whole series.
-Those are the two leaks of AUD-004. Phase B only makes the forecaster
-measurable (a seed, dollar metrics); Phase C removes the leaks.
+``train_forecaster`` takes no test data, so no caller can let the test set
+steer training (AUD-004, fixed in P3 Phase C). The callers pass the
+validation set from ``src.data.loader.build_forecaster_data``.
 """
 import random
 
@@ -49,7 +48,6 @@ def settings_from_config(cfg, **overrides):
         epochs=cfg.EPOCHS,
         early_stopping=cfg.EARLY_STOPPING,
         patience=cfg.PATIENCE,
-        shuffle=cfg.SHUFFLE,
         seed=cfg.SEED,
     )
     unknown = set(overrides) - set(settings)
@@ -61,13 +59,12 @@ def settings_from_config(cfg, **overrides):
 
 def train_forecaster(x_train, y_train, x_val, y_val, *, n_layers, layer_size,
                      layer_type, dropout_rate, learning_rate, batch_size,
-                     epochs, early_stopping, patience, shuffle, seed,
-                     verbose=1):
+                     epochs, early_stopping, patience, seed, verbose=1):
     """Train the forecaster. Returns ``(model, record)``.
 
-    ``x_val`` / ``y_val`` are what early stopping and the learning-rate
-    schedule watch. ``record`` holds the loss history and the epoch the kept
-    weights come from.
+    ``x_val`` / ``y_val`` are the VALIDATION set: what early stopping and
+    the learning-rate schedule watch. Never pass test data here. ``record``
+    holds the loss history and the epoch the kept weights come from.
     """
     from tensorflow.keras.callbacks import EarlyStopping, ReduceLROnPlateau
 
@@ -99,7 +96,8 @@ def train_forecaster(x_train, y_train, x_val, y_val, *, n_layers, layer_size,
         epochs=epochs,
         validation_data=(x_val, y_val),
         callbacks=callbacks,
-        shuffle=shuffle,
+        # Batches are fed in time order, as this pipeline always has.
+        shuffle=False,
         verbose=verbose,
     )
 
@@ -149,3 +147,11 @@ def format_test_report(evaluation):
             f"    day {day + 1}: model ${model['mae_by_day'][day]:.2f}, "
             f"naive ${naive['mae_by_day'][day]:.2f}")
     return "\n".join(lines)
+
+
+def describe_split(data):
+    """One printed line saying how many samples each part holds."""
+    return (f"Samples: {len(data['X_train'])} train / {len(data['X_val'])} "
+            f"validation / {len(data['X_test'])} test "
+            f"({data['gap']} given up at each boundary; scalers fit on the "
+            f"first {data['scaler_fit_rows']} rows, the training rows)")

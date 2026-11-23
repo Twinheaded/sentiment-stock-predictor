@@ -236,7 +236,8 @@ def capture(outdir):
             exclude_features=cfg.EXCLUDE_FEATURES)
         data = engineer.prepare_modeling_data(
             merged, test_size=cfg.TEST_SIZE,
-            validation_size=cfg.VALIDATION_SIZE, scale=True)
+            validation_size=cfg.VALIDATION_SIZE, scale=True,
+            split_leftover=cfg.SPLIT_LEFTOVER)
         for key in ("X_train", "y_train", "X_val", "y_val", "X_test", "y_test"):
             save_npy(f"clf_{key}.npy", data[key])
         save_npy("clf_test_dates.npy",
@@ -283,9 +284,11 @@ def capture(outdir):
         rdata = load_and_process_data(
             rcfg.TICKER, rcfg.START_DATE, rcfg.END_DATE,
             n_steps=rcfg.N_STEPS, feature_columns=rcfg.FEATURE_COLUMNS,
-            lookup_step=rcfg.LOOKUP_STEP, split_by_date=rcfg.SPLIT_BY_DATE,
-            shuffle=rcfg.SHUFFLE)
-        for key in ("X_train", "y_train", "X_test", "y_test"):
+            lookup_step=rcfg.LOOKUP_STEP, test_size=rcfg.TEST_SIZE,
+            validation_size=rcfg.VALIDATION_SIZE,
+            split_leftover=rcfg.SPLIT_LEFTOVER)
+        # P3 (PHI-173): the forecaster has a validation set since Phase C.
+        for key in ("X_train", "y_train", "X_val", "y_val", "X_test", "y_test"):
             save_npy(f"reg_{key}.npy", rdata[key])
         save_npy("reg_test_dates.npy", rdata["test_dates"].astype("datetime64[ns]"))
         save_json("reg_scaler_params.json", {

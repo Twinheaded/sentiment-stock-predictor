@@ -111,7 +111,7 @@ def _tiny_problem():
 def _tiny_settings(seed):
     return dict(n_layers=1, layer_size=4, layer_type="GRU", dropout_rate=0.2,
                 learning_rate=0.01, batch_size=8, epochs=3,
-                early_stopping=True, patience=2, shuffle=False, seed=seed)
+                early_stopping=True, patience=2, seed=seed)
 
 
 def test_the_same_seed_gives_the_same_result():

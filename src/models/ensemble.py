@@ -7,6 +7,7 @@ import pandas_ta as ta
 
 from src.data.loader import load_and_process_data
 from src.models.forecaster import (
+    describe_split,
     evaluate_forecaster,
     format_test_report,
     settings_from_config,
@@ -26,11 +27,6 @@ def run_ensemble_prediction():
     print("--- Running Ensemble Prediction with statsmodels SARIMA ---")
 
     # 1. Load and process data
-    # Note: Ensemble often uses split_by_date=False for SARIMA training on residuals
-    # This might make the backtest plot dates non-sequential if shuffle=True
-    use_split_by_date_for_ensemble = True # Set True if you prioritize sequential backtest plot dates
-    print(f"Using split_by_date={use_split_by_date_for_ensemble} for ensemble data loading.")
-
     data = load_and_process_data(
         config.TICKER,
         config.START_DATE,
@@ -38,17 +34,17 @@ def run_ensemble_prediction():
         n_steps=config.N_STEPS,
         feature_columns=config.FEATURE_COLUMNS,
         lookup_step=config.LOOKUP_STEP,
-        split_by_date=use_split_by_date_for_ensemble,
-        shuffle=not use_split_by_date_for_ensemble
+        test_size=config.TEST_SIZE,
+        validation_size=config.VALIDATION_SIZE,
+        split_leftover=config.SPLIT_LEFTOVER,
     )
     # 2. Create and train the Deep Learning model
-    # AS FOUND (AUD-004): early stopping still watches the test set here.
-    # P3 Phase B only makes the run measurable; Phase C removes the leak.
+    # Early stopping and the learning-rate schedule watch the validation set.
     print(f"Seed: {config.SEED}")
+    print(describe_split(data))
     dl_model, _ = train_forecaster(
-        data["X_train"], data["y_train"], data["X_test"], data["y_test"],
-        **settings_from_config(
-            config, shuffle=not use_split_by_date_for_ensemble))
+        data["X_train"], data["y_train"], data["X_val"], data["y_val"],
+        **settings_from_config(config))
     print("Deep Learning model trained.")
     # The network alone, scored on the test set. The SARIMA part is fitted on
     # training residuals and is never scored on the test set.

@@ -104,6 +104,10 @@ classification:
   # --- Splits ---
   test_size: 0.2
   validation_size: 0.1   # fraction of the training set
+  # Which side gets the odd sample when test_size doesn't divide the rows
+  # evenly (src/data/splitting.py). "train": test = round down (n x 0.2).
+  # This is the rule this pipeline has always used; KO splits 2,154/239/598.
+  split_leftover: train
 
 regression:
   # Unchanged by P2: IBM from yfinance, with no sentiment dependency. 2020
@@ -127,9 +131,17 @@ regression:
     - RSI_14
 
   # --- Splits ---
+  # Chronological only. The samples overlap, so shuffling them would leak;
+  # the random-split option was removed in P3 (PHI-173).
   test_size: 0.2
-  split_by_date: true
-  shuffle: false
+  # Fraction of the non-test samples that early stopping and the
+  # learning-rate schedule watch. The same rule as classification.
+  validation_size: 0.1
+  # Which side gets the odd sample (src/data/splitting.py). "test":
+  # train + validation = round down (n x 0.8). This is the rule this pipeline
+  # has always used; it keeps IBM's test set at the same 185 samples.
+  # Classification uses "train". Kept different on purpose (PHI-173).
+  split_leftover: test
 
   # --- Model architecture ---
   n_layers: 2

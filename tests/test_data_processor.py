@@ -21,14 +21,17 @@ def test_load_and_process_data():
         end_date=test_end_date,
         n_steps=config.N_STEPS,
         feature_columns=config.FEATURE_COLUMNS,
-        lookup_step=config.LOOKUP_STEP
+        lookup_step=config.LOOKUP_STEP,
+        test_size=config.TEST_SIZE,
+        validation_size=config.VALIDATION_SIZE,
+        split_leftover=config.SPLIT_LEFTOVER,
     )
 
     # 1. Check if the returned object is a dictionary
     assert isinstance(data, dict)
 
     # 2. Check for the presence of all expected keys
-    expected_keys = ["df", "scalers", "X_train", "y_train", "X_test", "y_test"]
+    expected_keys = ["df", "scalers", "X_train", "y_train", "X_val", "y_val", "X_test", "y_test"]
     for key in expected_keys:
         assert key in data
 

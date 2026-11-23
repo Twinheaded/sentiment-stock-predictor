@@ -44,6 +44,7 @@ EXPECTED_TYPES = {
         "MODEL_PARAMS": dict,
         "TEST_SIZE": float,
         "VALIDATION_SIZE": float,
+        "SPLIT_LEFTOVER": str,
         # derived in the loader, never serialised
         "NEWS_FILE": str,
         "PRICE_FILE": str,
@@ -60,8 +61,8 @@ EXPECTED_TYPES = {
         "LOOKUP_STEP": int,
         "FEATURE_COLUMNS": list,
         "TEST_SIZE": float,
-        "SPLIT_BY_DATE": bool,
-        "SHUFFLE": bool,
+        "VALIDATION_SIZE": float,
+        "SPLIT_LEFTOVER": str,
         "N_LAYERS": int,
         "LAYER_SIZE": int,
         "LAYER_TYPE": str,

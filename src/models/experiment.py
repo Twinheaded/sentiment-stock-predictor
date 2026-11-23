@@ -66,6 +66,7 @@ def prepare_data(cfg):
         test_size=cfg.TEST_SIZE,
         validation_size=cfg.VALIDATION_SIZE,
         scale=True,
+        split_leftover=cfg.SPLIT_LEFTOVER,
     )
     return merged, data
 

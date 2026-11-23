@@ -16,3 +16,4 @@ repeat_seed: 42
 outputs:
   as-found: docs/analysis/p3-regression-as-found.json
   honest: docs/analysis/p3-regression-honest.json
+  report: docs/analysis/p3-regression-leakage.md

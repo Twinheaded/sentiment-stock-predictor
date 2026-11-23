@@ -36,6 +36,12 @@ validation set; each earlier part gives up 4 samples at its boundary; the random
 option is gone. The Phase B paragraph above describes the state at commit `309a8cb`.
 The honest numbers are in `docs/analysis/p3-regression-honest.json` (§5).
 
+**Updated 24 Nov 2026 by P3 Phase D (PHI-173, results):** P3 is closed. The measured
+result for the forecaster: **it does not beat the naive forecast** (honest test MAE $2.73
+mean over five seeds against $1.80), and the leaks had made its error look $0.37 smaller
+(`docs/analysis/p3-regression-leakage.md`). §1 to §3, §5 to §8 and §10 to §11 are updated
+where P3 changed them. The harness baseline is now `.baseline/phi173`.
+
 Everything here was observed on this laptop on 8 Nov 2026 unless marked *estimate* or
 dated otherwise. File references are `path:line` at `2b3f24d` unless a line says P2;
 P2 moved lines in `main.py` and rewrote `src/features/engineering.py` and
@@ -55,7 +61,8 @@ It holds two independent pipelines behind one CLI:
    this was IBM on 181 days of Alpha Vantage news.)
 2. **Regression.** A GRU/LSTM sequence model forecasts IBM's next 5 closing prices from
    60-day windows, optionally corrected by a SARIMA model fitted to its residuals.
-   It uses no sentiment data.
+   It uses no sentiment data. Since P3 it is free of test-set leakage and is scored in
+   dollars against a naive forecast, which it does not beat.
 
 **Definition of shipped** (project description, proposed 6 Nov):
 1. A fresh clone runs end to end with one documented command.
@@ -102,8 +109,11 @@ The four result runs, the exploratory run (P3) and the report come from
 `./.venv/Scripts/python tools/p2_results.py`. Add `--compare-with HEAD` to write nothing
 and check every committed run's numbers against a fresh run.
 The forecaster's five-seed record comes from
-`./.venv/Scripts/python tools/p3_regression.py --label as-found` (P3; it reads the cached
-IBM price file and never downloads).
+`./.venv/Scripts/python tools/p3_regression.py --label honest` (P3; it reads the cached
+IBM price file and never downloads), and the leakage report from
+`./.venv/Scripts/python tools/p3_report.py`, which trains nothing. The as-found record
+(the leaky "before") was written at commit `309a8cb` and can't be rewritten by today's
+code.
 
 Headless runs: set `MPLBACKEND=Agg` (plots call `plt.show()` and are never saved).
 `PYTHONUTF8=1` is no longer needed; `main.py:30-34` forces UTF-8 output.
@@ -162,10 +172,17 @@ CLASSIFICATION (since P2, PHI-172)
  (legacy, unused: Alpha Vantage API ──► src/sentiment/collector.py ──► raw_news_*.csv)
 
 REGRESSION
- yfinance or data/raw/data_cache ──► src/data/loader.py: load_and_process_data
-                                     indicators → MinMax scale on FULL series (leak) → sequences → 80/20 split
+ yfinance or data/raw/data_cache ──► src/data/loader.py: load_and_process_data → build_forecaster_data
+                                     indicators → src/data/splitting.py: chronological_split
+                                     (661 train / 69 validation / 185 test, 4 samples given up at each boundary)
+                                     → MinMax scalers fit on the TRAINING rows only → sequences
                                  ──► src/models/regression.py: create_dl_model (Keras Sequential)
-                                 ──► main.py handlers: fit with validation_data = TEST set (leak)
+                                 ──► src/models/forecaster.py: train_forecaster (seeded; early stopping
+                                     watches VALIDATION; takes no test data), evaluate_forecaster
+                                     (test MAE/RMSE in dollars + the naive forecast)
+                                 ──► main.py handlers: all three verbs go through those two functions
+                                 ──► tools/p3_regression.py: five seeds → docs/analysis/p3-regression-*.json
+                                     tools/p3_report.py → docs/analysis/p3-regression-leakage.md
                                  ──► src/models/ensemble.py: SARIMA on train residuals
                                  ──► src/evaluation/visualization.py: plt.show() only
 ```
@@ -411,6 +428,26 @@ Test error in dollars, same five seeds, same 185 test samples:
 
 The honest forecaster does not beat the naive forecast on any of the five seeds.
 
+### P3 Phase D status (24 Nov 2026, PHI-173): results
+
+| Run | Result |
+|---|---|
+| `tools/p3_report.py` | wrote `docs/analysis/p3-regression-leakage.md` from the two records; it stops if their test samples, seeds or price file differ |
+| `pytest` | `151 passed` |
+| `tools/harness.py capture .baseline/phi173` | captured (run with `PYTHONUTF8=1`); now also saves the forecaster's validation arrays |
+| `compare .baseline/phi172 .baseline/phi173` | 23 identical: every classification artifact except the `train-models` stdout and the two `proba` files (largest difference 3.331e-16, inside the accepted 1e-15 band), both exit codes, and `reg_test_dates.npy`. The forecaster's training and test arrays and scaler numbers differ, as intended; 2 files are new (`reg_X_val.npy`, `reg_y_val.npy`); 2 are noisy by design |
+
+**The claim, by the rule pre-declared on PHI-173:** the honest forecaster does not beat the
+naive forecast. Its test MAE is below the naive forecast's $1.80 on 0 of 5 seeds (mean
+$2.73, range $2.58 to $2.90). The leaks made the error look $0.37 smaller, 13% of the
+honest error.
+
+**Limits worth carrying forward:** one ticker and one nine-month test window; overlapping
+test samples and no interval; the fix changes the scaler, the validation data, the gaps
+and the training-set size together, so the $0.37 isn't split between them; 32.4% of test
+targets sit above the training rows' highest close; the ensemble's SARIMA part is never
+scored on the test set.
+
 ---
 
 ## 6. July audit findings: status
@@ -486,7 +523,7 @@ by P2 say so. The CV and case study still need rewording from P5's numbers (P6).
 | C6 | "repaired the test suite" | Supported | 7 passed (was 0 collected) |
 | C7 | "proved every deterministic artifact bit-identical before and after refactoring" | Supported | PHI-76 close-out; reconfirmed today: 27 identical vs `p5` |
 | C8 | "adding sentiment features lifted classification F1 from 0.22 to 0.57 on 35 features" | **Contradicted** | *After P2:* KO on FNSPID gives F1 0.3625 → 0.4615 on 28 features, and by the pre-declared rule sentiment has no measurable effect. *On 8 Nov:* this repo gave F1 0.3810 → 0.5185 (35 features was right). 0.22 → 0.57 comes from the submitted 2025 report's run, which today's code and data don't reproduce. NEW-01 also affects one test label. |
-| C9 | "leakage fix and migration to the FNSPID dataset in progress" | **Partly** (P2) | the classification pipeline runs on FNSPID (P1, P2). The regression leakage fix is P3 and not started |
+| C9 | "leakage fix and migration to the FNSPID dataset in progress" | **Out of date** (P3) | both are done for what they covered: the classification pipeline runs on FNSPID (P1, P2) and the regression leakage is fixed and measured (P3, `docs/analysis/p3-regression-leakage.md`). The forecaster itself still reads yfinance IBM data |
 | C10 | Summary: ML pipelines "built and audited … with a focus on reproducibility and honest evaluation" | **Not yet** (for this project) | the audit is real, but the README still carries fabricated results and a clone doesn't reproduce (AUD-002, NEW-02) |
 
 ### Case study
@@ -731,8 +768,12 @@ TensorFlow regression gains nothing (no GPU on native Windows). **Recommendation
    leakage, sentiment may add nothing measurable; the README must be allowed to say so.
    P1 adds the bar to clear: every listed ticker closed up on 52–54% of days, so "always
    guess up" scores 53.9% in KO's test window. Report it beside every accuracy figure.
-6. **TensorFlow nondeterminism** (NEW-06) plus oneDNN numeric differences: regression
-   numbers will wobble until seeded and, ideally, made deterministic.
+6. **TensorFlow nondeterminism** (NEW-06). Closed on this laptop by P3: training is seeded
+   and deterministic, and a seed run twice gives identical predictions. Not yet checked
+   on another machine, where oneDNN could still give slightly different numbers.
+6b. **The forecaster loses to a naive forecast** (P3). Honest test MAE $2.73 against $1.80,
+   on all five seeds. Any public claim about the forecaster has to say so, and P7's go
+   decision should weigh it (notes in §9 of the leakage report).
 7. **`pandas_ta` will break on pandas 4** (`Pandas4Warning`); safe while pinned.
 8. **Raw Alpha Vantage news exists only on this laptop**, and the key is revoked. Since
    P2 nothing depends on it. The FNSPID slice is also only on this laptop, but it can be

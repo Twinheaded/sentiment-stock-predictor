@@ -42,6 +42,13 @@ mean over five seeds against $1.80), and the leaks had made its error look $0.37
 (`docs/analysis/p3-regression-leakage.md`). §1 to §3, §5 to §8 and §10 to §11 are updated
 where P3 changed them. The harness baseline is now `.baseline/phi173`.
 
+**Updated 24 Nov 2026 by P4 Phase A (PHI-174, the data in the repo):** the FNSPID price
+files for KO, NVDA and IBM are committed, byte for byte, with the dataset's credit and
+licence in `data/raw/FNSPID_PRICES.md` and their hashes in `data/raw/fnspid_prices.sha256`.
+A clone can now run `train-models` without a download. `.gitattributes` gained two rules
+(the price files and the hash file are never line-ending-converted). No classification
+number moved. The forecaster still reads the yfinance cache until Phase B.
+
 Everything here was observed on this laptop on 8 Nov 2026 unless marked *estimate* or
 dated otherwise. File references are `path:line` at `2b3f24d` unless a line says P2;
 P2 moved lines in `main.py` and rewrote `src/features/engineering.py` and
@@ -487,7 +494,7 @@ Totals on 8 Nov: 11 fixed, 1 obsolete, 10 open. **After P2: 11 fixed, 1 obsolete
 | ID | Sev | Finding | Evidence |
 |---|---|---|---|
 | NEW-01 | Med | **Fixed in P2** (targets are computed for day T from T's own prices; a row with no target is dropped; `tests/test_p2_pipeline.py`). *As found:* **The last row gets a made-up label.** Its next close is NaN, `NaN > 0` is False, so it's labelled "down" and kept. It is the last of the 23 test samples. | `src/features/engineering.py:116-121`; probe: 2023-12-29, `future_close` NaN, `target` 0; `y_test[-1] = 0` |
-| NEW-02 | High | **Changed by P2, still open.** Classification no longer uses yfinance, so its numbers no longer drift. But FNSPID prices are gitignored, so a clone must rebuild them (a 590 MB download, `data/README.md`) before `train-models` runs. Regression is as found. *As found:* **A fresh clone can't reproduce the numbers.** Price caches are gitignored, so a clone downloads from yfinance, which now returns dividend-adjusted prices ~2.5% lower than the 2025 cache (volume identical). Baseline AUC becomes 0.2917 instead of 0.3000. | `.gitignore:27-28`; clean-export run; max relative price difference 0.0253. Breaks shipped #1 and M3a's "clone and run to identical numbers" |
+| NEW-02 | High | **Half closed by P4 Phase A.** The FNSPID price files for KO, NVDA and IBM are committed byte for byte (`tests/test_p4_data.py` checks their hashes), so a clone can run classification with no download. Regression still reads a gitignored yfinance cache until P4 Phase B. *After P2:* classification no longer used yfinance, but FNSPID prices were gitignored, so a clone had to rebuild them (a 590 MB download). *As found:* **A fresh clone can't reproduce the numbers.** Price caches are gitignored, so a clone downloads from yfinance, which now returns dividend-adjusted prices ~2.5% lower than the 2025 cache (volume identical). Baseline AUC becomes 0.2917 instead of 0.3000. | `.gitignore:27-28`; clean-export run; max relative price difference 0.0253. Breaks shipped #1 and M3a's "clone and run to identical numbers" |
 | NEW-03 | Low | **Fixed in P2** (every trading day is kept; lags and indicators count trading days; weekend and holiday articles feed the next trading day). *As found:* The inner join skips days. Indicators and lags are computed over joined rows, not trading days, and 6 of 150 "next-day" targets span 2 trading days. 30 of 181 sentiment days (weekends/holidays) are dropped, not rolled forward. | `src/features/engineering.py:79-85,140-145`; gap counts {1: 144, 2: 6} |
 | NEW-04 | Med | No run is logged and no plot is saved. Metrics go to stdout only; plots call `plt.show()` with no `savefig`. There is nothing on disk for the README to cite. | `src/evaluation/visualization.py:77,172`; no writes under `artifacts/` |
 | NEW-05 | Med | Regression reports only MinMax-scaled metrics, and `regression-test` labels test-set metrics as "validation". No dollar-scale test metric exists. **Half fixed by P3 Phase B:** all three verbs now print test MAE and RMSE in dollars next to the naive forecast's (`src/models/forecaster.py`, `src/evaluation/regression_metrics.py`). **Fixed by P3 Phase C:** the "validation" numbers in `regression-test` now come from the validation set, and the test set is scored separately in dollars. | `run_regression_test` in `main.py` |

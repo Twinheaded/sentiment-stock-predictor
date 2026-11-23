@@ -40,9 +40,21 @@ __pycache__/
 !/data/raw/sentiment_cache/daily_sentiment_*.csv
 
 # FNSPID slice (PHI-171): third-party article text and prices under
-# CC BY-NC 4.0, plus the downloaded source files. Never committed.
-# data/README.md says how to rebuild it with tools/fnspid_slice.py.
-/data/raw/fnspid/
+# CC BY-NC 4.0, plus the downloaded source files. data/README.md says how
+# to rebuild it with tools/fnspid_slice.py.
+#
+# Never committed: article text (news/), the source archive (_source/), and
+# every price file except the three the project reads.
+# Committed since P4 (PHI-174): the price files for KO, NVDA and IBM, byte
+# for byte (see .gitattributes), with credit in data/raw/FNSPID_PRICES.md.
+#
+# Contents form (`/*`) at both levels, so the `!` negations are evaluated.
+/data/raw/fnspid/*
+!/data/raw/fnspid/prices/
+/data/raw/fnspid/prices/*
+!/data/raw/fnspid/prices/IBM.csv
+!/data/raw/fnspid/prices/KO.csv
+!/data/raw/fnspid/prices/NVDA.csv
 
 # P2 (PHI-172). data/interim/finbert_scores/ holds per-article FinBERT scores
 # WITH article titles, so it stays ignored along with the rest of interim.

@@ -7,7 +7,9 @@ Where each dataset in `data/` comes from, what is committed, and how to rebuild 
 | Path | What | In git? |
 |---|---|---|
 | `data/raw/fnspid/news/<TICKER>.csv` | FNSPID news rows for 13 symbols (the slice) | No |
-| `data/raw/fnspid/prices/<TICKER>.csv` | FNSPID daily prices for the same symbols | No |
+| `data/raw/fnspid/prices/IBM.csv`, `KO.csv`, `NVDA.csv` | FNSPID daily prices for the three tickers the project reads, byte for byte (P4) | **Yes** |
+| `data/raw/fnspid/prices/<other TICKER>.csv` | FNSPID daily prices for the slice's other symbols | No |
+| `data/raw/FNSPID_PRICES.md`, `data/raw/fnspid_prices.sha256` | credit, licence and SHA-256 of the three committed price files (P4) | **Yes** |
 | `data/raw/fnspid/_source/full_history.zip` | FNSPID's price archive as downloaded (590 MB) | No |
 | `data/raw/fnspid/rejected_rows.csv` | rows the slice tool rejected (none in this run) | No |
 | `data/interim/finbert_scores/<TICKER>.csv` | FinBERT score of every article title, **with the titles** (P2) | No |
@@ -40,7 +42,10 @@ The regression pipeline reads `data/raw/data_cache/` (or downloads from yfinance
 
 **CC BY-NC 4.0** (Creative Commons Attribution-NonCommercial), as stated on the dataset
 card. This project is non-commercial. The article text belongs to its publishers, so
-**no article text and no source file is ever committed**; only counts and hashes are.
+**no article text and no source file is ever committed**.
+
+Since P4 (PHI-174, Phil's decision of 24 Nov 2026) three price files are committed,
+unchanged and with credit: see "The committed price files" below.
 
 ### Source files and hashes
 
@@ -107,6 +112,34 @@ for each file (its Git LFS object id).
   `00:00:00 UTC`.
 - **News coverage is uneven by year,** and article text is mostly absent before 2021.
   See `docs/analysis/fnspid-coverage.md`.
+
+### The committed price files (P4, PHI-174)
+
+`data/raw/fnspid/prices/IBM.csv`, `KO.csv` and `NVDA.csv` are in git so that a clone can
+run both pipelines without the 590 MB download. They are FNSPID's files, unchanged.
+
+- **Credit and licence:** FNSPID (Dong, Fan and Peng, 2024, arXiv:2402.06698), from
+  `Zihan1004/FNSPID` on Hugging Face, under CC BY-NC 4.0. The full notice is
+  `data/raw/FNSPID_PRICES.md`.
+- **Byte for byte.** The files have Windows line endings, and Git on Windows would
+  otherwise rewrite them. `.gitattributes` holds `data/raw/fnspid/prices/*.csv -text`,
+  which tells Git never to convert them. Don't remove it.
+- **Hashes** (also in `data/raw/fnspid_prices.sha256`):
+
+| File | Bytes | SHA-256 |
+|---|---|---|
+| `IBM.csv` | 1,413,853 | `b279e071488ee226ec767b3fa2fbbfc3db6c28fce259a7e72a260f1e650c4e1a` |
+| `KO.csv` | 1,549,720 | `7592c8323c0333963d5b78a0f7b799f32ac852625f971bef9f225afd602d6e82` |
+| `NVDA.csv` | 684,800 | `4a19bbb6e3017da7cd39e33329fa82f93513783a069ca2c606a350758083c6a1` |
+
+To check them in a clone, from the repo root:
+
+```bash
+sha256sum -c data/raw/fnspid_prices.sha256
+```
+
+Nothing else under `data/raw/fnspid/` is tracked: no news, no other ticker, no archive.
+`tests/test_p4_data.py` checks both the hashes and that.
 
 ### What is committed
 
@@ -223,8 +256,9 @@ Hugging Face cache (the code never downloads it).
 
 `--check` scores again and compares with the saved scores without writing anything.
 
-**A fresh clone has the daily files but not the prices.** `train-models` also needs
-`data/raw/fnspid/prices/<TICKER>.csv`. To get only the prices (a 590 MB download):
+**A fresh clone has the daily files and, since P4, the price files for KO, NVDA and
+IBM,** so `train-models` runs from a clone. To rebuild the price files from the source
+instead, or to get another ticker's (a 590 MB download):
 
 ```bash
 ./.venv/Scripts/python tools/fnspid_slice.py fetch --only prices

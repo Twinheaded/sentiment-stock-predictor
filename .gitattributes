@@ -1,1 +1,3 @@
 data/processed/*.csv -text
+data/raw/fnspid/prices/*.csv -text
+data/raw/fnspid_prices.sha256 -text

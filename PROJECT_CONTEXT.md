@@ -64,6 +64,14 @@ derived copy of the same repaired rows; 49 of its 5,025 input cells are one unit
 in the last place off, all training data (report, section 3). P3's numbers stay as
 measured on the old yfinance cache. No classification number moved.
 
+**Updated 25 Nov 2026 by P4 Phase C (PHI-174, run logs and plots):** every verb of
+`main.py` that produces a number (`analyze-sentiment`, `train-models` and the three
+`regression-*` verbs) writes a run log to `artifacts/runs/<date>-<time>_<verb>/run.json`
+through one module, `src/run_log.py`: git commit, dirty flag, SHA-256 of every input
+file, config, seeds, metrics and runtime. The two forecast plots are saved in the same
+folder. The folder is gitignored. `--runs-dir` sends one run's log elsewhere. Forecast
+dates are now the next weekdays after the last day of data (AUD-017). No number moved.
+
 Everything here was observed on this laptop on 8 Nov 2026 unless marked *estimate* or
 dated otherwise. File references are `path:line` at `2b3f24d` unless a line says P2;
 P2 moved lines in `main.py` and rewrote `src/features/engineering.py` and
@@ -112,7 +120,7 @@ py -3.12 -m venv .venv
 ```
 
 ```bash
-./.venv/Scripts/python -m pytest          # 184 tests; none needs internet since P4; some need the local FNSPID slice
+./.venv/Scripts/python -m pytest          # 212 tests; none needs internet since P4; some need the local FNSPID slice
 ./.venv/Scripts/python main.py --help
 ```
 
@@ -139,7 +147,8 @@ were measured on the old yfinance cache and stay as they are:
 `tools/p3_regression.py` refuses to run, and `tools/p3_report.py` still rebuilds P3's
 report from them.
 
-Headless runs: set `MPLBACKEND=Agg` (plots call `plt.show()` and are never saved).
+Headless runs: set `MPLBACKEND=Agg`. Since P4 the plots are saved to the run's folder
+under `artifacts/runs/` and then shown with `plt.show()`.
 `PYTHONUTF8=1` is no longer needed; `main.py:30-34` forces UTF-8 output.
 
 **Caution.** `analyze-sentiment` rewrites two **tracked** files. The daily score file
@@ -209,7 +218,8 @@ REGRESSION
                                  ──► tools/p3_regression.py: five seeds → docs/analysis/p3-regression-*.json
                                      tools/p3_report.py → docs/analysis/p3-regression-leakage.md
                                  ──► src/models/ensemble.py: SARIMA on train residuals
-                                 ──► src/evaluation/visualization.py: plt.show() only
+                                 ──► src/evaluation/visualization.py: saved to the run's folder, then plt.show()
+                                 ──► src/run_log.py: artifacts/runs/<date>-<time>_<verb>/run.json (P4)
 ```
 
 - One CLI, seven verbs: `main.py:415-463`. TensorFlow is imported lazily inside the
@@ -497,7 +507,7 @@ Fixed = the defect is gone. Open = still present. Obsolete = the code it lived i
 | AUD-014 `cm.ravel()` assumes 2×2 | Low | **Fixed** (P3 Phase A) | `StockClassifier.evaluate` in `src/models/classification.py`: `confusion_matrix(..., labels=[0, 1])` keeps the matrix 2×2, and AUC is reported as undefined (NaN) when the truth holds one class, never as 0.5. Before: `IndexError: index 1 is out of bounds for axis 1 with size 1`. After: `test_evaluate_survives_one_class_truth_and_predictions` and two sibling tests pass |
 | AUD-015 XGBoost early stopping not set | Low | **Open** | `src/models/classification.py:161-167` passes `eval_set` but no `early_stopping_rounds` anywhere (path unused by config) |
 | AUD-016 RF params splatted into every model | Low | **Fixed** (P3 Phase A) | `model_params` in `configs/config.yaml` is now one block per model type, and `model_params_for` in `src/models/experiment.py` hands a model only its own block. The random forest's three settings are unchanged. Before, `model_type="logistic"` → `TypeError: LogisticRegression.__init__() got an unexpected keyword argument 'n_estimators'`. After: `test_every_supported_model_type_works_from_the_config` passes for all three types, on made-up data only |
-| AUD-017 forecast dates on weekends | Low | **Open** | `src/evaluation/visualization.py:52,126` use `timedelta(days=x)` |
+| AUD-017 forecast dates on weekends | Low | **Fixed** (P4 Phase C) | `next_weekdays` in `src/evaluation/visualization.py`: the forecast is drawn on the next weekdays after the last day of data (2023-12-29, then 2024-01-01 to 04). Market holidays aren't known to it, so a weekday holiday is still used. *As found:* `timedelta(days=x)` put forecasts on Saturdays and Sundays. `tests/test_p4_runlog.py` |
 | AUD-018 blanket warning suppression | Low | **Fixed** | no `filterwarnings` call left; explanation at `main.py:54-58` |
 | AUD-019 "significantly IMPROVED" | Low | **Fixed** (P3 Phase A) | `train-models` prints the paired interval and the verdict from PHI-172's rule (`src/evaluation/comparison.py`); no threshold is left in `main.py`. The interval's settings live in `configs/config.yaml` (`interval_level`, `interval_resamples`, `interval_seed`), read by both `train-models` and `tools/p2_results.py`. Before: `✓ Conclusion: Sentiment features significantly IMPROVED performance.` After: `Verdict: no measurable effect` (§5) |
 | AUD-020 duplicate price cache | Low | **Fixed** | `find` → one `IBM_2020-01-01_2023-12-31.csv`, under `data/raw/data_cache/` |
@@ -514,14 +524,14 @@ Totals on 8 Nov: 11 fixed, 1 obsolete, 10 open. **After P2: 11 fixed, 1 obsolete
 | NEW-01 | Med | **Fixed in P2** (targets are computed for day T from T's own prices; a row with no target is dropped; `tests/test_p2_pipeline.py`). *As found:* **The last row gets a made-up label.** Its next close is NaN, `NaN > 0` is False, so it's labelled "down" and kept. It is the last of the 23 test samples. | `src/features/engineering.py:116-121`; probe: 2023-12-29, `future_close` NaN, `target` 0; `y_test[-1] = 0` |
 | NEW-02 | High | **Half closed by P4 Phase A.** The FNSPID price files for KO, NVDA and IBM are committed byte for byte (`tests/test_p4_data.py` checks their hashes), so a clone can run classification with no download. **Closed by P4 Phase B:** regression reads the committed IBM file too, and no code downloads prices. *After P2:* classification no longer used yfinance, but FNSPID prices were gitignored, so a clone had to rebuild them (a 590 MB download). *As found:* **A fresh clone can't reproduce the numbers.** Price caches are gitignored, so a clone downloads from yfinance, which now returns dividend-adjusted prices ~2.5% lower than the 2025 cache (volume identical). Baseline AUC becomes 0.2917 instead of 0.3000. | `.gitignore:27-28`; clean-export run; max relative price difference 0.0253. Breaks shipped #1 and M3a's "clone and run to identical numbers" |
 | NEW-03 | Low | **Fixed in P2** (every trading day is kept; lags and indicators count trading days; weekend and holiday articles feed the next trading day). *As found:* The inner join skips days. Indicators and lags are computed over joined rows, not trading days, and 6 of 150 "next-day" targets span 2 trading days. 30 of 181 sentiment days (weekends/holidays) are dropped, not rolled forward. | `src/features/engineering.py:79-85,140-145`; gap counts {1: 144, 2: 6} |
-| NEW-04 | Med | No run is logged and no plot is saved. Metrics go to stdout only; plots call `plt.show()` with no `savefig`. There is nothing on disk for the README to cite. | `src/evaluation/visualization.py:77,172`; no writes under `artifacts/` |
+| NEW-04 | Med | **Fixed by P4 Phase C:** every number-producing verb writes a run log and the plots are saved (`src/run_log.py`, `artifacts/runs/`). *As found:* No run is logged and no plot is saved. Metrics go to stdout only; plots call `plt.show()` with no `savefig`. There is nothing on disk for the README to cite. | `src/evaluation/visualization.py:77,172`; no writes under `artifacts/` |
 | NEW-05 | Med | Regression reports only MinMax-scaled metrics, and `regression-test` labels test-set metrics as "validation". No dollar-scale test metric exists. **Half fixed by P3 Phase B:** all three verbs now print test MAE and RMSE in dollars next to the naive forecast's (`src/models/forecaster.py`, `src/evaluation/regression_metrics.py`). **Fixed by P3 Phase C:** the "validation" numbers in `regression-test` now come from the validation set, and the test set is scored separately in dollars. | `run_regression_test` in `main.py` |
 | NEW-06 | Low | TensorFlow training was unseeded. Early stopping landed on epoch 13 on 8 Nov (July: 17; M3a: 20 vs 10). **Fixed by P3 Phase B:** `set_seed` in `src/models/forecaster.py` seeds Python, NumPy and TensorFlow from `regression.seed` and switches on TensorFlow's deterministic ops. Seed 42 run twice gives identical predictions (largest difference $0.000000). | `docs/analysis/p3-regression-as-found.json`, `repeat_check` |
 | NEW-07 | Low | **Changed by P2.** The daily file is rewritten byte-identically; `docs/analysis/p2-scoring-stats.json` (timings) is what dirties the repo now. *As found:* `analyze-sentiment` overwrites a tracked file, so following the docs dirties the repo. | `src/config/loader.py:84-85` + `.gitignore:40` |
 | NEW-08 | Low | **Obsolete after P2** (the collector is unused). *As found:* `relevance_score` is collected and never used; 57.6% of IBM-2023 articles score below 0.10 relevance. | `src/sentiment/collector.py:139`; `docs/analysis/finbert-vs-ensemble.md` |
 | NEW-09 | Low | **Half fixed by P4 Phase B:** `test_data_processor` reads the committed IBM file and no test needs internet; a network guard for the suite is Phase D. *As found:* `test_data_processor` needs live internet (yfinance), so the suite fails offline. Since P2, `test_entrypoint_survives_piped_output` also needs the local FNSPID price file, and one FinBERT test skips when the model isn't cached. | `tests/test_data_processor.py:18-25` |
 | NEW-10 | Info | The repo is private, but the CV calls it a "public portfolio project". | `gh repo view` → `PRIVATE` |
-| NEW-11 | Info | Global rules not yet applied here: no run log (git SHA, data hash, seed), no `set_seed()`, no `DECISIONS_LOG.md`. (`data/README.md` was added by P1, 11 Nov.) | file listing |
+| NEW-11 | Info | **Partly closed:** `set_seed()` exists since P3 and run logs since P4 Phase C; there is still no `DECISIONS_LOG.md`. *As found:* Global rules not yet applied here: no run log (git SHA, data hash, seed), no `set_seed()`, no `DECISIONS_LOG.md`. (`data/README.md` was added by P1, 11 Nov.) | file listing |
 
 ---
 

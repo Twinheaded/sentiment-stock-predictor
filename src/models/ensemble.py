@@ -9,6 +9,7 @@ from src.data.loader import load_and_process_data
 from src.models.forecaster import (
     describe_split,
     evaluate_forecaster,
+    forecaster_metrics,
     format_test_report,
     settings_from_config,
     train_forecaster,
@@ -19,10 +20,13 @@ from src.config.loader import load_config
 config = load_config("regression")
 
 
-def run_ensemble_prediction():
+def run_ensemble_prediction(run=None):
     """
     Trains an ensemble of a Deep Learning model and a SARIMA model,
     then generates and plots a combined backtest and future forecast.
+
+    ``run`` is the verb's run log (``src.run_log.RunLog``). When given, the
+    numbers go into it and the plot is saved in its folder.
     """
     print("--- Running Ensemble Prediction with statsmodels SARIMA ---")
 
@@ -43,15 +47,18 @@ def run_ensemble_prediction():
     # Early stopping and the learning-rate schedule watch the validation set.
     print(f"Seed: {config.SEED}")
     print(describe_split(data))
-    dl_model, _ = train_forecaster(
+    dl_model, record = train_forecaster(
         data["X_train"], data["y_train"], data["X_val"], data["y_val"],
         **settings_from_config(config))
     print("Deep Learning model trained.")
     # The network alone, scored on the test set. The SARIMA part is fitted on
     # training residuals and is never scored on the test set.
-    print(format_test_report(evaluate_forecaster(
+    evaluation = evaluate_forecaster(
         dl_model, data["X_test"], data["y_test"],
-        config.FEATURE_COLUMNS, data["scalers"]["Close"])))
+        config.FEATURE_COLUMNS, data["scalers"]["Close"])
+    print(format_test_report(evaluation))
+    if run is not None:
+        run.add_metrics(**forecaster_metrics(data, record, evaluation))
 
     # 3. Calculate residuals from the DL model's training predictions
     train_predictions_scaled = dl_model.predict(data["X_train"])
@@ -79,4 +86,14 @@ def run_ensemble_prediction():
     # 5. Plot the combined backtest (DL only) and future forecast (Ensemble vs DL)
     # The necessary forecast calculations are now inside the plotting function
     # Pass the trained DL model and SARIMA results to the plotting function
-    plot_backtest_and_forecast_ensemble(dl_model, sarima_results, data, config)
+    forecast = plot_backtest_and_forecast_ensemble(
+        dl_model, sarima_results, data, config,
+        save_path=run.plot_path("ensemble_backtest_and_forecast.png") if run else None)
+    if run is not None:
+        run.add_metrics(
+            forecast=forecast,
+            sarima={"order": config.SARIMA_ORDER,
+                    "seasonal_order": config.SARIMA_SEASONAL_ORDER,
+                    "fitted_on": "the network's training residuals, first forecast day",
+                    "residuals": len(residuals),
+                    "aic": float(sarima_results.aic)})

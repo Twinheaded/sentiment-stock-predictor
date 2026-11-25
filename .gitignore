@@ -80,6 +80,8 @@ __pycache__/
 /artifacts/predictions/*
 !/artifacts/predictions/.gitkeep
 /model_results/
+# Run logs and plots (P4, PHI-174): one folder per run. See src/run_log.py.
+/artifacts/runs/
 
 # Trained weights are binary and large wherever they land.
 *.h5

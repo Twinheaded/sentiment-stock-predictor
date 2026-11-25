@@ -28,3 +28,6 @@ FNSPID_PRICES_DIR = DATA_RAW / "fnspid" / "prices"
 ARTICLE_SCORES_DIR = DATA_INTERIM / "finbert_scores"
 # One row per trading day, counts and mean scores only: committed.
 DAILY_SCORES_DIR = DATA_PROCESSED
+
+# Run logs and plots (P4, PHI-174): one folder per run, gitignored.
+RUNS_DIR = REPO_ROOT / "artifacts" / "runs"

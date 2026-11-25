@@ -1,13 +1,38 @@
 import matplotlib.pyplot as plt
 import numpy as np
+import pandas as pd
 from datetime import timedelta
 # Imported for its side effect: registers the `.ta` DataFrame accessor
 # used below (df.ta.sma/ema/rsi). Not referenced by name -- do not remove.
 import pandas_ta as ta
 
-def plot_backtest_and_forecast(model, data, config, title_suffix=""):
+def next_weekdays(last_day, count):
+    """The next ``count`` weekdays (Monday to Friday) after ``last_day``.
+
+    These are the days a forecast is drawn on (AUD-017: they used to be the
+    next calendar days, so forecasts landed on Saturdays and Sundays).
+    Market holidays are not known here, so a holiday that falls on a
+    weekday is still used.
+    """
+    start = pd.Timestamp(last_day).normalize() + pd.Timedelta(days=1)
+    return list(pd.bdate_range(start=start, periods=count))
+
+
+def _save_and_show(save_path):
+    """Save the current figure (when a path is given), show it, close it."""
+    if save_path is not None:
+        plt.savefig(save_path, dpi=150, bbox_inches="tight")
+        print(f"Plot saved: {save_path}")
+    plt.show()
+    plt.close()
+
+
+def plot_backtest_and_forecast(model, data, config, title_suffix="", save_path=None):
     """
     Generates and plots the backtesting results and future forecast in a single chart.
+
+    With ``save_path`` the chart is also saved to that file. Returns the
+    forecast that was drawn: its dates (weekdays) and its values in dollars.
     """
     print(f"--- Generating Combined Backtest & Forecast Plot{title_suffix} ---")
     plt.figure(figsize=(16, 8))
@@ -47,9 +72,9 @@ def plot_backtest_and_forecast(model, data, config, title_suffix=""):
     future_prediction_scaled = model.predict(last_sequence_scaled)
     future_prediction_real = close_scaler.inverse_transform(future_prediction_scaled)[0]
 
-    # Generate future dates
+    # Future dates: the next weekdays after the last day of data (AUD-017)
     last_date = data['df'].index[-1]
-    future_dates = [last_date + timedelta(days=x) for x in range(1, config.LOOKUP_STEP + 1)]
+    future_dates = next_weekdays(last_date, config.LOOKUP_STEP)
 
 
     # --- Plotting ---
@@ -74,11 +99,20 @@ def plot_backtest_and_forecast(model, data, config, title_suffix=""):
 
     plt.legend()
     plt.grid(True)
-    plt.show()
+    _save_and_show(save_path)
+    return {
+        "last_day_of_data": str(pd.Timestamp(last_date).date()),
+        "forecast_dates": [str(day.date()) for day in future_dates],
+        "forecast_dollars": [float(value) for value in future_prediction_real],
+    }
 
-def plot_backtest_and_forecast_ensemble(dl_model, sarima_results, data, config):
+def plot_backtest_and_forecast_ensemble(dl_model, sarima_results, data, config,
+                                        save_path=None):
     """
     Generates and plots the backtesting results (DL only) and future ensemble forecast.
+
+    With ``save_path`` the chart is also saved to that file. Returns the
+    forecasts that were drawn: their dates (weekdays) and values in dollars.
     """
     print("--- Generating Combined Ensemble Backtest & Forecast Plot ---")
     plt.figure(figsize=(16, 8))
@@ -121,9 +155,9 @@ def plot_backtest_and_forecast_ensemble(dl_model, sarima_results, data, config):
     # Combine the forecasts
     ensemble_forecast = future_dl_forecast_real + future_sarima_forecast
 
-    # Generate future dates
+    # Future dates: the next weekdays after the last day of data (AUD-017)
     last_date = data['df'].index[-1]
-    future_dates = [last_date + timedelta(days=x) for x in range(1, config.LOOKUP_STEP + 1)]
+    future_dates = next_weekdays(last_date, config.LOOKUP_STEP)
 
     # --- Plotting ---
     plt.title(f'Ensemble Performance & Forecast for {config.TICKER}')
@@ -169,4 +203,11 @@ def plot_backtest_and_forecast_ensemble(dl_model, sarima_results, data, config):
 
     plt.legend()
     plt.grid(True)
-    plt.show()
+    _save_and_show(save_path)
+    return {
+        "last_day_of_data": str(pd.Timestamp(last_date).date()),
+        "forecast_dates": [str(day.date()) for day in future_dates],
+        "ensemble_forecast_dollars": [float(value) for value in ensemble_forecast],
+        "network_forecast_dollars": [float(value) for value in future_dl_forecast_real],
+        "sarima_correction_dollars": [float(value) for value in future_sarima_forecast],
+    }

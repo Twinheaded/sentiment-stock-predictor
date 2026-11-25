@@ -45,6 +45,7 @@ from src.config.paths import REPO_ROOT
 from src.sentiment.collector import SentimentDataCollector
 from src.evaluation.comparison import compare_models, format_comparison
 from src.models.experiment import prepare_data, run_experiment
+from src.run_log import RunLog
 
 from dotenv import load_dotenv
 
@@ -53,6 +54,10 @@ from dotenv import load_dotenv
 load_dotenv()
 
 config = load_config("classification")
+
+# Where run logs and plots go. None means the default, artifacts/runs/
+# (src/config/paths.py). `--runs-dir` sets it for one run.
+RUNS_DIR = None
 
 # Warnings are deliberately NOT suppressed. A process-wide
 # warnings.filterwarnings("ignore") used to sit here (and in three modules),
@@ -168,11 +173,27 @@ def step_2_analyze_sentiment(check=False):
     from src.sentiment.scoring import score_ticker
 
     try:
+        # FinBERT scoring draws no random numbers, so there is no seed.
+        run = RunLog("analyze-sentiment", config=config, seed={},
+                     input_files=[config.NEWS_FILE, config.PRICE_FILE],
+                     runs_dir=RUNS_DIR)
+    except FileNotFoundError as error:
+        print(f"✗ Error: {error}")
+        sys.exit(1)
+    with run:
+        _analyze_sentiment(run, score_ticker, check)
+
+
+def _analyze_sentiment(run, score_ticker, check):
+    """The body of `analyze-sentiment`, inside its run log."""
+    try:
         result = score_ticker(config, check=check)
     except FileNotFoundError as error:
         print(f"✗ Error: {error}")
         sys.exit(1)
 
+    # The result holds counts, timings and file hashes: numbers only, no text.
+    run.add_metrics(check_only=check, **result)
     articles = result["articles"]
     print(f"  Titles scored:             {result['scoring']['titles']} "
           f"({result['scoring']['distinct_titles_scored']} distinct, "
@@ -203,12 +224,25 @@ def step_3_train_models():
     if not check_file_exists(config.DAILY_SENTIMENT_FILE, "analyze-sentiment"):
         sys.exit(1)
 
+    with RunLog("train-models", config=config,
+                seed={"interval_seed": config.INTERVAL_SEED},
+                input_files=[config.PRICE_FILE, config.DAILY_SENTIMENT_FILE],
+                runs_dir=RUNS_DIR) as run:
+        _train_models(run)
+
+
+def _train_models(run):
+    """The body of `train-models`, inside its run log."""
     # 1. Load, merge and engineer features
     print("Loading and merging FNSPID prices with daily sentiment scores...")
     merged_df, data = prepare_data(config)
     print(f"✓ Created merged dataset with {len(merged_df)} trading days.")
     print(f"✓ Feature engineering complete.")
     print(f"  Train/Val/Test split: {len(data['X_train'])}/{len(data['X_val'])}/{len(data['X_test'])}")
+    run.add_metrics(
+        trading_days=len(merged_df),
+        samples={"train": len(data["X_train"]), "validation": len(data["X_val"]),
+                 "test": len(data["X_test"])})
 
     if len(data['X_train']) < 10 or len(data['X_test']) < 2:
         print(f"✗ Error: Not enough data to train and test a model.")
@@ -222,6 +256,11 @@ def step_3_train_models():
     print(f"  Test window: {data['dates_test'].iloc[0].date()} to "
           f"{data['dates_test'].iloc[-1].date()}")
     up_share = float(data["y_test"].mean())
+    run.add_metrics(
+        test_days=len(data["X_test"]),
+        test_window={"first": str(data["dates_test"].iloc[0].date()),
+                     "last": str(data["dates_test"].iloc[-1].date())},
+        up_days_share_in_test=up_share)
     print(f"  Up days in the test window: {up_share * 100:.1f}% "
           f"(always guessing the more common direction scores "
           f"{max(up_share, 1 - up_share) * 100:.1f}%)")
@@ -234,6 +273,11 @@ def step_3_train_models():
     baseline_metrics = outcome["baseline"]["metrics"]
     enhanced_metrics = outcome["enhanced"]["metrics"]
     enhanced_model = outcome["enhanced"]["model"]
+    run.seed["model_random_state"] = enhanced_model.random_state
+    run.add_metrics(
+        features={"baseline": len(outcome["baseline_features"]),
+                  "sentiment": len(outcome["sentiment_features"])},
+        baseline=baseline_metrics, enhanced=enhanced_metrics)
 
     # 3. Evaluation & Comparison
     print_header("Model Comparison (Sentiment vs. No Sentiment)")
@@ -265,6 +309,7 @@ def step_3_train_models():
     print()
     for line in format_comparison(summary):
         print(line)
+    run.add_metrics(comparison=summary, verdict=summary["verdict"])
 
     print_header("Enhanced Model Feature Importance")
     enhanced_model.get_feature_importance(data["feature_names"], top_n=20)
@@ -285,22 +330,11 @@ def step_3_train_models():
 # CLASSIFICATION namespace, and these need the regression one (notably a
 # different START_DATE).
 
-def run_regression_predict():
-    """Train the DL model, report test metrics, then plot backtest + forecast."""
+def _load_forecaster_data(reg_config):
+    """The forecaster's data, as every regression verb loads it."""
     from src.data.loader import load_and_process_data
-    from src.evaluation.visualization import plot_backtest_and_forecast
-    from src.models.forecaster import (
-        describe_split,
-        evaluate_forecaster,
-        format_test_report,
-        settings_from_config,
-        train_forecaster,
-    )
 
-    reg_config = load_config("regression")
-
-    print("--- Running Future Prediction ---")
-    data = load_and_process_data(
+    return load_and_process_data(
         reg_config.PRICE_FILE,
         reg_config.START_DATE,
         reg_config.END_DATE,
@@ -312,47 +346,74 @@ def run_regression_predict():
         split_leftover=reg_config.SPLIT_LEFTOVER,
         price_repair=reg_config.PRICE_REPAIR,
     )
+
+
+def run_regression_predict():
+    """Train the DL model, report test metrics, then plot backtest + forecast."""
+    reg_config = load_config("regression")
+
+    print("--- Running Future Prediction ---")
+    with RunLog("regression-predict", config=reg_config,
+                seed={"seed": reg_config.SEED},
+                input_files=[reg_config.PRICE_FILE], runs_dir=RUNS_DIR) as run:
+        _regression_predict(run, reg_config)
+
+
+def _regression_predict(run, reg_config):
+    """The body of `regression-predict`, inside its run log."""
+    from src.evaluation.visualization import plot_backtest_and_forecast
+    from src.models.forecaster import (
+        describe_split,
+        evaluate_forecaster,
+        forecaster_metrics,
+        format_test_report,
+        settings_from_config,
+        train_forecaster,
+    )
+
+    data = _load_forecaster_data(reg_config)
 
     # Early stopping and the learning-rate schedule watch the validation set.
     # The test set is only scored, below.
     print(f"Seed: {reg_config.SEED}")
     print(describe_split(data))
-    model, _ = train_forecaster(
+    model, record = train_forecaster(
         data["X_train"], data["y_train"], data["X_val"], data["y_val"],
         **settings_from_config(reg_config))
-    print(format_test_report(evaluate_forecaster(
+    evaluation = evaluate_forecaster(
         model, data["X_test"], data["y_test"],
-        reg_config.FEATURE_COLUMNS, data["scalers"]["Close"])))
-    plot_backtest_and_forecast(model, data, reg_config)
+        reg_config.FEATURE_COLUMNS, data["scalers"]["Close"])
+    print(format_test_report(evaluation))
+    run.add_metrics(**forecaster_metrics(data, record, evaluation))
+    forecast = plot_backtest_and_forecast(
+        model, data, reg_config,
+        save_path=run.plot_path("backtest_and_forecast.png"))
+    run.add_metrics(forecast=forecast)
 
 
 def run_regression_test():
     """Run the hyperparameter experiment sweep."""
-    from src.data.loader import load_and_process_data
+    reg_config = load_config("regression")
+
+    print("--- Running Model Tester ---")
+    with RunLog("regression-test", config=reg_config,
+                seed={"seed": reg_config.SEED},
+                input_files=[reg_config.PRICE_FILE], runs_dir=RUNS_DIR) as run:
+        _regression_test(run, reg_config)
+
+
+def _regression_test(run, reg_config):
+    """The body of `regression-test`, inside its run log."""
     from src.models.forecaster import (
         describe_split,
         evaluate_forecaster,
+        forecaster_metrics,
         format_test_report,
         settings_from_config,
         train_forecaster,
     )
 
-    reg_config = load_config("regression")
-
-    print("--- Running Model Tester ---")
-
-    data = load_and_process_data(
-        reg_config.PRICE_FILE,
-        reg_config.START_DATE,
-        reg_config.END_DATE,
-        n_steps=reg_config.N_STEPS,
-        feature_columns=reg_config.FEATURE_COLUMNS,
-        lookup_step=reg_config.LOOKUP_STEP,
-        test_size=reg_config.TEST_SIZE,
-        validation_size=reg_config.VALIDATION_SIZE,
-        split_leftover=reg_config.SPLIT_LEFTOVER,
-        price_repair=reg_config.PRICE_REPAIR,
-    )
+    data = _load_forecaster_data(reg_config)
     results = []
     print(f"Seed: {reg_config.SEED}")
     print(describe_split(data))
@@ -396,13 +457,18 @@ def run_regression_test():
         'test_mae_dollars', 'test_rmse_dollars', 'naive_mae_dollars'])
     results_df = results_df.sort_values(by="validation_loss")
     print(results_df)
+    run.add_metrics(experiments=results, **forecaster_metrics(data))
 
 
 def run_regression_ensemble():
     """Train the DL + SARIMA ensemble and plot the comparison."""
+    from src.models.ensemble import config as reg_config
     from src.models.ensemble import run_ensemble_prediction
 
-    run_ensemble_prediction()
+    with RunLog("regression-ensemble", config=reg_config,
+                seed={"seed": reg_config.SEED},
+                input_files=[reg_config.PRICE_FILE], runs_dir=RUNS_DIR) as run:
+        run_ensemble_prediction(run=run)
 
 
 # --- Main Execution ---
@@ -444,7 +510,14 @@ if __name__ == "__main__":
             "scores instead of overwriting them."
         ),
     )
+    parser.add_argument(
+        "--runs-dir",
+        help=(
+            "Folder for this run's log and plots, instead of artifacts/runs/."
+        ),
+    )
     args = parser.parse_args()
+    RUNS_DIR = args.runs_dir
 
     if args.ticker:
         config = load_config("classification", overrides={"ticker": args.ticker})

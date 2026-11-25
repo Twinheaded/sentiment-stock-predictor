@@ -149,6 +149,27 @@ def format_test_report(evaluation):
     return "\n".join(lines)
 
 
+def forecaster_metrics(data, record=None, evaluation=None):
+    """The numbers a forecaster run puts in its run log."""
+    metrics = {
+        "samples": {"train": len(data["X_train"]),
+                    "validation": len(data["X_val"]),
+                    "test": len(data["X_test"]),
+                    "given_up_at_each_boundary": data["gap"]},
+        "scaler_fit_rows": data["scaler_fit_rows"],
+    }
+    if record is not None:
+        metrics["training"] = {
+            "epochs_run": record["epochs_run"],
+            "kept_weights_from_epoch": record["kept_weights_from_epoch"],
+            "lowest_validation_loss": min(record["val_loss"]),
+        }
+    if evaluation is not None:
+        metrics["test_dollars"] = evaluation["model"]
+        metrics["naive_forecast_test_dollars"] = evaluation["naive"]
+    return metrics
+
+
 def describe_split(data):
     """One printed line saying how many samples each part holds."""
     return (f"Samples: {len(data['X_train'])} train / {len(data['X_val'])} "

@@ -126,7 +126,7 @@ folder (10) and in the clean clone (3):
   both runs gave A.
 - **What is the same in all 13:** the sample counts, the 18 epochs and the epoch the
   weights were kept from, the seed, the input file's hash and the naive forecast.
-- All 7 runs made by `reproduce` after the reference log was written gave C, in the
+- All 7 runs made by `reproduce` after the reference log was committed gave C, in the
   working folder and in the clone, with the working `.venv` and with the new one.
   That is why the clone reported "within tolerance" ($0.0000006 from A).
 - Three more runs from a dry run of `reproduce` wrote their logs to a temporary folder
@@ -138,6 +138,40 @@ is. Classification is unaffected. The reports give dollars to the cent, so no re
 figure changes. Statements elsewhere that seed 42 "run twice is identical" are true
 of the two runs each record made one after the other in one command; they don't mean
 every run is identical.
+
+**Updated 26 Nov 2026 by P5 (PHI-175, the honest README):**
+
+- **Phase A, clean-up.** The Alpha Vantage collector (`src/sentiment/collector.py`), its
+  `collect-news` verb, the key check and `load_dotenv()` in `main.py`, the collector's
+  test, the two key tests, the four old `daily_sentiment_*.csv` files,
+  `tools/analyse_sentiment_change.py` and `.env.example` are deleted. The project needs
+  no credentials. `docs/analysis/finbert-vs-ensemble.md` stays as a historical record;
+  `2793ac7` is the last commit where it could be rebuilt. `requirements.txt` lost
+  `imbalanced-learn`, `sklearn-compat`, `mplfinance`, `seaborn` and `python-dotenv`
+  (86 lines to 81). In both forecast plots the forecast line now starts on the last day
+  of data (2023-12-28) at that day's close; the backtest lines still end on 2023-12-21
+  (each test sample's first target day), so the days between are not drawn.
+- **Phase B, the fresh clone.** The branch at `7dbb31b` was cloned to a new folder on D:
+  and a new `.venv` built from `requirements.txt`. `pip freeze` equals `requirements.txt`
+  (81 lines); the price files' hashes match; `python main.py reproduce` gave input files
+  identical, classification identical (48 values), forecaster **identical** (36 values),
+  `RESULT: MATCH`; `pytest` 264 passed; `git status` empty afterwards. Evidence:
+  `.baseline/phi175-clone/`.
+- **Phase C, the README.** `README.md` is rewritten from scratch (699 lines to 159) and
+  leads with the finding. Every result figure in it sits in one of five blocks that
+  `tools/readme_results.py` writes from the committed records
+  (`p2-results-data.json`, `p4-regression-honest.json`, `p4-regression-as-found.json`,
+  `reproduce-reference.json`); `--check` compares without writing, and
+  `tests/test_p5_readme.py` fails when a block is stale or the prose carries a result
+  figure. The one plot, `docs/images/backtest_and_forecast.png`, is from the clone's
+  `reproduce` run at `7dbb31b`.
+- **No number moved.** `tools/p2_results.py --compare-with HEAD`: all five runs identical.
+  Harness, `.baseline/phi174` against `.baseline/phi175`: 30 identical, the two
+  probability files within 2.220e-16, stdout differing only in the run log's timestamp.
+  The harness baseline is now `.baseline/phi175`. `pytest`: 309 passed.
+- **Left for P6:** the CV and case-study wording (§7), making the repo public, a licence
+  for the code, and the local folder path that two committed P4 records and the audit
+  document still hold.
 
 Everything here was observed on this laptop on 8 Nov 2026 unless marked *estimate* or
 dated otherwise. File references are `path:line` at `2b3f24d` unless a line says P2;
@@ -169,11 +203,14 @@ It holds two independent pipelines behind one CLI:
 4. The README reports real, reproducible results.
 5. Every claim the CV and portfolio site make about the project is true.
 
-Status against that definition (25 Nov 2026): **#1 was demonstrated on this laptop**
-(P4: a clean clone, a new environment, `python main.py reproduce`, `RESULT: MATCH`).
-**#2 holds since P3** (`docs/analysis/p3-regression-leakage.md`). **#3 holds for
-classification** (598 test days, `docs/analysis/p2-results.md`). #4 and #5 don't yet:
-the README is rewritten in P5 (see §5, §7 and §11).
+Status against that definition (26 Nov 2026): **#1 was demonstrated on this laptop**
+(P4, and again in P5 after the clean-up: a clean clone, a new environment,
+`python main.py reproduce`, `RESULT: MATCH`). **#2 holds since P3**
+(`docs/analysis/p3-regression-leakage.md`). **#3 holds for classification** (598 test
+days, `docs/analysis/p2-results.md`). **#4 holds since P5, pending Phil's read of the
+wording:** the README's figures are written from committed records by
+`tools/readme_results.py` and checked by a test. **#5 doesn't yet:** the CV and case
+study still carry the 2025 figures and the repo is private (P6; see §7 and §11).
 
 ---
 
@@ -189,7 +226,8 @@ py -3.12 -m venv .venv
 ```
 
 ```bash
-./.venv/Scripts/python -m pytest          # 233 tests; the network is blocked while they run (P4); some need the local FNSPID slice
+./.venv/Scripts/python -m pytest          # 309 tests since P5; the network is blocked while they run (P4); all pass in a clone
+./.venv/Scripts/python tools/readme_results.py --check   # the README's result blocks against the committed records (P5)
 ./.venv/Scripts/python main.py --help
 ```
 
@@ -197,8 +235,7 @@ py -3.12 -m venv .venv
 |---|---|---|
 | `analyze-sentiment` | FinBERT scores every FNSPID title for the ticker → per-article scores (gitignored) and `data/processed/daily_sentiment_<TICKER>.csv` (committed). `--check` scores again and compares instead of writing | the FNSPID slice (`data/raw/fnspid/news/` and `prices/`, gitignored) and FinBERT in the local HF cache (it never downloads) |
 | `train-models` | merge FNSPID prices + daily scores, train baseline vs enhanced RF, print metrics | the committed daily score file and `data/raw/fnspid/prices/<TICKER>.csv` (gitignored; rebuild per `data/README.md`) |
-| `run-all` | `analyze-sentiment`, then `train-models` | both of the above |
-| `collect-news` | **Legacy.** Alpha Vantage news → `raw_news_*.csv`. Nothing reads its output since P2 | `ALPHA_VANTAGE_API_KEY` (key revoked, so this exits 1) |
+| `run-all` | `analyze-sentiment`, then `train-models` | both of the above. Not runnable in a clone: the news slice and the FinBERT model aren't in it (`python main.py --help` says so since P5) |
 | `regression-predict` | train GRU, plot backtest + 5-day forecast | the committed `data/raw/fnspid/prices/IBM.csv` (never downloads) |
 | `regression-test` | run the `experiments` sweep (one entry) | same |
 | `regression-ensemble` | GRU + SARIMA on residuals, plot | same |
@@ -273,7 +310,7 @@ CLASSIFICATION (since P2, PHI-172)
                             └──► main.py: baseline (18 features) vs enhanced (28) → stdout
                             └──► tools/p2_results.py: 4 runs + 1 exploratory + src/evaluation/comparison.py
                                  (paired interval, verdict rule) → docs/analysis/p2-results.md
- (legacy, unused: Alpha Vantage API ──► src/sentiment/collector.py ──► raw_news_*.csv)
+ (the Alpha Vantage collector, src/sentiment/collector.py, was deleted in P5)
 
 REGRESSION
  data/raw/fnspid/prices/IBM.csv ──► src/data/prices.py: load_fnspid_prices → repair_price_seam (P4)
@@ -293,7 +330,8 @@ REGRESSION
                                  ──► src/run_log.py: artifacts/runs/<date>-<time>_<verb>/run.json (P4)
 ```
 
-- One CLI, seven verbs: `main.py:415-463`. TensorFlow is imported lazily inside the
+- One CLI, seven verbs since P5 (`collect-news` is gone): the `choices` list near the
+  end of `main.py`, with `VERB_HELP` above it saying what each verb needs. TensorFlow is imported lazily inside the
   regression handlers, so the classification verbs don't load it.
 - One config file with three sections (`common`, `classification`, `regression`).
   `common` is empty since P2: `ticker` and `end_date` moved into each section, because
@@ -302,8 +340,9 @@ REGRESSION
   for one run (the comparison runs and `--ticker` use it).
 - Data layout: `data/raw/` (caches and the FNSPID slice), `data/interim/finbert_scores/`
   (per-article scores, gitignored), `data/processed/` (the two daily score files, tracked).
-  The four old `data/raw/sentiment_cache/daily_sentiment_*.csv` files are still tracked
-  but nothing reads them. Price files are gitignored.
+  The four old `data/raw/sentiment_cache/daily_sentiment_*.csv` files were deleted in P5
+  (last present at `2793ac7`). The three price files the project reads are committed
+  (P4); every other price file is gitignored.
 - **Sentiment is FinBERT only** (`src/sentiment/analyzer.py`). VADER, TextBlob, the vendor
   score, the "ensemble" mean and its spread were removed in P2. `vaderSentiment`,
   `textblob` and `nltk` are still in `requirements.txt` but no code imports them.
@@ -326,7 +365,9 @@ REGRESSION
 - Test and tool code: `tests/` (67 tests: 7 older pipeline tests, 25 for the slice tool,
   35 for the P2 rules in `tests/test_p2_pipeline.py`),
   `tools/harness.py` (M3a behaviour snapshot and compare),
-  `tools/analyse_sentiment_change.py` (produced `docs/analysis/finbert-vs-ensemble.md`).
+  `tools/readme_results.py` (P5: writes the README's result blocks from the committed
+  records; `--check` compares without writing). `tools/analyse_sentiment_change.py`,
+  which produced `docs/analysis/finbert-vs-ensemble.md`, was deleted in P5.
 - FNSPID tools (P1, PHI-171). They build the slice the classification pipeline reads:
   `tools/fnspid_slice.py` (download, hash check, the one pass over the news file, price
   extraction), `tools/fnspid_coverage.py` (the coverage tables) and their settings in
@@ -343,11 +384,11 @@ REGRESSION
 | Item | Value |
 |---|---|
 | Python | 3.12.10 (`py -3.12`), project-local `.venv`. Stays on 3.12 until shipped (decision 8 Nov; revisit PHI-169). |
-| Dependencies | `requirements.txt`, 101 lines, all `==`. Key pins: numpy 2.2.6, pandas 3.0.5, scikit-learn 1.9.0, tensorflow 2.21.0, keras 3.15.0, torch 2.13.0 (CPU build from PyPI), transformers 5.14.1. |
+| Dependencies | `requirements.txt`, 81 lines since P5 (101 on 8 Nov, 86 after P4), all `==`. Key pins: numpy 2.2.6, pandas 3.0.5, scikit-learn 1.9.0, tensorflow 2.21.0, keras 3.15.0, torch 2.13.0 (CPU build from PyPI), transformers 5.14.1. |
 | `.venv` rebuild (8 Nov) | 577 s to install. 2.9 GB apparent size (3.0 GB on disk), 64,438 files. `pip freeze` vs `requirements.txt`: empty diff. |
 | GPU | None used. torch is `2.13.0+cpu`. TensorFlow prints "GPU support is not available on native Windows for TensorFlow >= 2.11". |
 | FinBERT | `ProsusAI/finbert` in the Hugging Face cache (`~/.cache/huggingface/hub`, 836 MB). Runs fine with `HF_HUB_OFFLINE=1`. |
-| Credentials | Only `ALPHA_VANTAGE_API_KEY`, read from the environment or `.env` (`main.py:46-50,77`). `.env.example` has placeholders. The key is revoked (PHI-73). |
+| Credentials | **None since P5.** No code reads a key or a `.env` file; `.env.example` and `python-dotenv` are gone. `.env` is still gitignored. Until P5 the only one was `ALPHA_VANTAGE_API_KEY` for the collector; that key was revoked in PHI-73. |
 | Repo | `Twinheaded/sentiment-stock-predictor`, **private** (`gh repo view --json visibility` → `PRIVATE`). |
 | Machine | 20 logical CPUs, RTX 4050 6 GB (unused). |
 
@@ -565,17 +606,17 @@ Fixed = the defect is gone. Open = still present. Obsolete = the code it lived i
 | ID | Sev | Status | Evidence (8 Nov 2026) |
 |---|---|---|---|
 | AUD-001 plaintext API keys | High | **Fixed** | `api_keys.py` absent; `git log --all -- api_keys.py` empty (never committed); key read from env at `main.py:77`; provider revocation confirmed by Phil on PHI-73 (2 Aug) |
-| AUD-002 fabricated README results | High | **Open** | `README.md:486-500` still shows Acc 0.5234/0.5678; `:530-531` MAE ~$2.34, RMSE ~$3.67; today's run: Acc 0.4348 both |
+| AUD-002 fabricated README results | High | **Fixed** (P5) | The README was rewritten from scratch. Every result figure in it sits in a block that `tools/readme_results.py` writes from a committed record in `docs/analysis/`, and `tests/test_p5_readme.py` fails if a block is stale, if the prose carries a result figure, or if any of the old figures is present. *As found (8 Nov):* `README.md:486-500` showed Acc 0.5234/0.5678; `:530-531` MAE ~$2.34, RMSE ~$3.67; that day's run gave Acc 0.4348 both |
 | AUD-003 Windows Unicode crash | High | **Fixed** | `main.py:30-34` reconfigures stdout/stderr; `test_entrypoint_survives_piped_output` passed with `PYTHONUTF8` removed |
 | AUD-004 regression leakage | High | **Fixed** (P3 Phase C) | Was: scaler fit on the full series; test set passed as validation data by all three verbs. Now: `build_forecaster_data` in `src/data/loader.py` fits every scaler on the training rows only, and `train_forecaster` in `src/models/forecaster.py` takes training and validation data and no test data. A third, smaller leak is also closed: neighbouring parts shared target days, so each earlier part gives up 4 samples. Shown by `test_changing_test_period_prices_changes_nothing_before_it` and `test_no_earlier_part_shares_a_target_day_with_a_later_part` in `tests/test_p3_leakage.py` |
 | AUD-005 pytest collection error | High | **Fixed** | `pytest` → 7 collected, 7 passed |
-| AUD-006 toothless sentiment tests | Med | **Fixed** | `tests/test_sentiment_collector.py:13-23` bare asserts; no `PytestReturnNotNoneWarning` in today's run |
+| AUD-006 toothless sentiment tests | Med | **Fixed**, then **obsolete** (P5) | `tests/test_sentiment_collector.py:13-23` bare asserts; no `PytestReturnNotNoneWarning` in today's run. P5 deleted that test file with the collector it tested |
 | AUD-007 pandas 3 `fillna` no-ops | Med | **Obsolete** | host functions deleted in M3a (`2442804`); `grep fillna` over `src/ main.py tools/ tests/` → one comment only (`main.py:56`) |
-| AUD-008 README regression invocation | Med | **Open** (docs) | `README.md:315-317` still says `python regression_main.py predict`. The code side is obsolete: regression now runs as `main.py regression-*` |
+| AUD-008 README regression invocation | Med | **Fixed** (P5) | The README's command table lists the verbs of `main.py` as they are (`regression-predict`, `regression-test`, `regression-ensemble`), and the same test fails if `regression_main` appears in it. *As found (8 Nov):* `README.md:315-317` said `python regression_main.py predict` |
 | AUD-009 dead code | Med | **Fixed** | grep for all 10 deleted symbols and the Finnhub/NewsAPI clients → no matches |
 | AUD-010 two divergent configs | Med | **Fixed** | one `configs/config.yaml` + loader; date split documented as deliberate at `configs/config.yaml:33-41` |
 | AUD-011 unpinned deps, dead `venv/` | Med | **Fixed** | 101/101 lines pinned `==`; freeze diff empty; no `venv/` or `phil_venv/` on disk |
-| AUD-012 missing key template | Med | **Fixed** | replaced by `.env.example`; `main.py:79-83` points to it |
+| AUD-012 missing key template | Med | **Fixed**, then **obsolete** (P5) | replaced by `.env.example`; `main.py:79-83` pointed to it. P5 deleted `.env.example` and the key check: no code reads a key |
 | AUD-013 unused key imports | Med | **Fixed** | `grep "FINNHUB\|NEWSAPI" main.py` → none |
 | AUD-014 `cm.ravel()` assumes 2×2 | Low | **Fixed** (P3 Phase A) | `StockClassifier.evaluate` in `src/models/classification.py`: `confusion_matrix(..., labels=[0, 1])` keeps the matrix 2×2, and AUC is reported as undefined (NaN) when the truth holds one class, never as 0.5. Before: `IndexError: index 1 is out of bounds for axis 1 with size 1`. After: `test_evaluate_survives_one_class_truth_and_predictions` and two sibling tests pass |
 | AUD-015 XGBoost early stopping not set | Low | **Open** | `src/models/classification.py:161-167` passes `eval_set` but no `early_stopping_rounds` anywhere (path unused by config) |
@@ -589,6 +630,9 @@ Fixed = the defect is gone. Open = still present. Obsolete = the code it lived i
 
 Totals on 8 Nov: 11 fixed, 1 obsolete, 10 open. **After P2: 11 fixed, 1 obsolete,
 1 superseded (AUD-021), 9 open** (AUD-002, 004, 008, 014, 015, 016, 017, 019, 022).
+**After P5: 1 open, AUD-015** (XGBoost early stopping, on a path the config doesn't use;
+left open on purpose). P3 closed 004, 014, 016, 019 and 022; P4 closed 017; P5 closed 002
+and 008.
 
 ### New findings from this refresh
 
@@ -601,7 +645,7 @@ Totals on 8 Nov: 11 fixed, 1 obsolete, 10 open. **After P2: 11 fixed, 1 obsolete
 | NEW-05 | Med | Regression reports only MinMax-scaled metrics, and `regression-test` labels test-set metrics as "validation". No dollar-scale test metric exists. **Half fixed by P3 Phase B:** all three verbs now print test MAE and RMSE in dollars next to the naive forecast's (`src/models/forecaster.py`, `src/evaluation/regression_metrics.py`). **Fixed by P3 Phase C:** the "validation" numbers in `regression-test` now come from the validation set, and the test set is scored separately in dollars. | `run_regression_test` in `main.py` |
 | NEW-06 | Low | TensorFlow training was unseeded. Early stopping landed on epoch 13 on 8 Nov (July: 17; M3a: 20 vs 10). **Fixed by P3 Phase B:** `set_seed` in `src/models/forecaster.py` seeds Python, NumPy and TensorFlow from `regression.seed` and switches on TensorFlow's deterministic ops. Seed 42 run twice in one command gives identical predictions (largest difference $0.000000). **Limit found in P4 Phase E:** separate runs of the same seed are not always identical. 13 `regression-predict` runs on 25 Nov gave 3 results, at most $0.00000064 apart, with deterministic ops on (see "A limit found in Phase E" at the top; cause: PHI-182). | `docs/analysis/p3-regression-as-found.json`, `repeat_check` |
 | NEW-07 | Low | **Fixed by P4 Phase D:** `merge_scoring_stats` in `main.py` leaves the stats file alone when only timings differ (`tests/test_p4_reproduce.py`). **Changed by P2.** The daily file is rewritten byte-identically; `docs/analysis/p2-scoring-stats.json` (timings) is what dirties the repo now. *As found:* `analyze-sentiment` overwrites a tracked file, so following the docs dirties the repo. | `src/config/loader.py:84-85` + `.gitignore:40` |
-| NEW-08 | Low | **Obsolete after P2** (the collector is unused). *As found:* `relevance_score` is collected and never used; 57.6% of IBM-2023 articles score below 0.10 relevance. | `src/sentiment/collector.py:139`; `docs/analysis/finbert-vs-ensemble.md` |
+| NEW-08 | Low | **Obsolete after P2** (the collector was unused; P5 deleted it). *As found:* `relevance_score` is collected and never used; 57.6% of IBM-2023 articles score below 0.10 relevance. | `src/sentiment/collector.py:139`; `docs/analysis/finbert-vs-ensemble.md` |
 | NEW-09 | Low | **Fixed by P4 Phases B and D:** `test_data_processor` reads the committed IBM file, and the suite blocks the outside network for itself and for the programs it starts (`tests/conftest.py`, `tests/netguard/sitecustomize.py`); a test that opens a connection fails. *As found:* `test_data_processor` needs live internet (yfinance), so the suite fails offline. Since P2, `test_entrypoint_survives_piped_output` also needs the local FNSPID price file, and one FinBERT test skips when the model isn't cached. | `tests/test_data_processor.py:18-25` |
 | NEW-10 | Info | The repo is private, but the CV calls it a "public portfolio project". | `gh repo view` → `PRIVATE` |
 | NEW-11 | Info | **Partly closed:** `set_seed()` exists since P3 and run logs since P4 Phase C; there is still no `DECISIONS_LOG.md`. *As found:* Global rules not yet applied here: no run log (git SHA, data hash, seed), no `set_seed()`, no `DECISIONS_LOG.md`. (`data/README.md` was added by P1, 11 Nov.) | file listing |
@@ -630,9 +674,9 @@ by P2 say so. The CV and case study still need rewording from P5's numbers (P6).
 | C5 | src/ layout, one YAML config, one CLI | Supported | `src/`, `configs/config.yaml`, `main.py:415-463` |
 | C6 | "repaired the test suite" | Supported | 7 passed (was 0 collected) |
 | C7 | "proved every deterministic artifact bit-identical before and after refactoring" | Supported | PHI-76 close-out; reconfirmed today: 27 identical vs `p5` |
-| C8 | "adding sentiment features lifted classification F1 from 0.22 to 0.57 on 35 features" | **Contradicted** | *After P2:* KO on FNSPID gives F1 0.3625 → 0.4615 on 28 features, and by the pre-declared rule sentiment has no measurable effect. *On 8 Nov:* this repo gave F1 0.3810 → 0.5185 (35 features was right). 0.22 → 0.57 comes from the submitted 2025 report's run, which today's code and data don't reproduce. NEW-01 also affects one test label. |
-| C9 | "leakage fix and migration to the FNSPID dataset in progress" | **Out of date** (P3) | both are done for what they covered: the classification pipeline runs on FNSPID (P1, P2) and the regression leakage is fixed and measured (P3, `docs/analysis/p3-regression-leakage.md`). Since P4 the forecaster reads FNSPID's IBM price file too (`docs/analysis/p4-regression.md`) |
-| C10 | Summary: ML pipelines "built and audited … with a focus on reproducibility and honest evaluation" | **Not yet** (for this project) | the audit is real, but the README still carries fabricated results and a clone doesn't reproduce (AUD-002, NEW-02) |
+| C8 | "adding sentiment features lifted classification F1 from 0.22 to 0.57 on 35 features" | **Contradicted** | *After P2:* KO on FNSPID gives F1 0.3625 → 0.4615 on 28 features, and by the pre-declared rule sentiment has no measurable effect. *On 8 Nov:* this repo gave F1 0.3810 → 0.5185 (35 features was right). 0.22 → 0.57 comes from the submitted 2025 report's run, which today's code and data don't reproduce. NEW-01 also affects one test label. **Since P5 the README says so:** it quotes 0.22 and 0.57 as history, labelled as not reproducible, and gives the measured result. The CV line itself is still to be reworded (P6). |
+| C9 | "leakage fix and migration to the FNSPID dataset in progress" | **Out of date** (P3) | both are done for what they covered: the classification pipeline runs on FNSPID (P1, P2) and the regression leakage is fixed and measured (P3, `docs/analysis/p3-regression-leakage.md`). Since P4 the forecaster reads FNSPID's IBM price file too (`docs/analysis/p4-regression.md`). Since P5 the README reports both as done, with their measured results. The CV line is still to be reworded (P6) |
+| C10 | Summary: ML pipelines "built and audited … with a focus on reproducibility and honest evaluation" | **Supported in this repo since P5** | the audit is real (`docs/audit/`); a clone reproduces with one command (P4, shown again in P5 on this laptop only); the README's figures are written from committed records and state both null results (AUD-002 and NEW-02 fixed). Limits to keep beside the claim: verified on one machine, and the forecaster repeats to about the seventh decimal place, not bit for bit (PHI-182). *Before P5:* "Not yet": the README still carried fabricated results |
 
 ### Case study
 
@@ -649,7 +693,7 @@ by P2 say so. The CV and case study still need rewording from P5's numbers (P6).
 | S9 | Sentiment holds five of the top six importance slots, behind only Price_SMA_Ratio | **Contradicted** | after P2: sentiment holds 2 of the top 6 (`sentiment_score_lag_2` second, `sentiment_score_lag_3` fourth); `prev_RSI_14` is first |
 | S10 | Each article scored by VADER, TextBlob and FinBERT plus the feed's own score, averaged per day with a disagreement spread | **Now outdated** (P2) | after P2: FinBERT only, titles only, no spread (`src/sentiment/analyzer.py`). Supported on 8 Nov |
 | S11 | Finnhub and NewsAPI clients written but never wired | Supported historically; **now outdated** | they were deleted in M3a (`2442804`); the repo no longer contains them |
-| S12 | Fetches cached to CSV so re-runs skip the network | Supported, **but the collector is unused since P2** | `src/sentiment/collector.py:62-69`. The pipeline now reads local FNSPID files and never touches the network |
+| S12 | Fetches cached to CSV so re-runs skip the network | **Now outdated** (P5: the collector was deleted) | Was `src/sentiment/collector.py:62-69`, last present at `2793ac7`. The pipeline now reads local FNSPID files and never touches the network |
 | S13 | Two pipelines deliberately separated; regression split into its own package; three scripts collapsed into one CLI; 630 added / 1,330 deleted | Supported historically (`6b9e912`: 630+/1,330−); **now outdated** | M3a merged both back behind one `main.py` (`af20cd8`); `regression_model_predict_stock_price/` no longer exists |
 | S14 | Logistic, random forest and XGBoost behind one class with predict/predict_proba | Supported, with caveats | `src/models/classification.py`; all three types build from the config since P3 (AUD-016 fixed); XGBoost early stopping not implemented (AUD-015) |
 | S15 | Classification splits chronological, scaler fit on training only | Supported | `StockFeatureEngineer.prepare_modeling_data` and `scale_features` in `src/features/engineering.py` (still true after P2; tested in `tests/test_p2_pipeline.py`) |
@@ -912,7 +956,10 @@ set was sliced and the first ticker is chosen from the coverage report; M3b is f
 into P2; the regression pipeline gets its leakage fixed and nothing more; P0 moves to the
 end and joins P6. The milestones are PHI-171 (P1) to PHI-176 (P6).
 **P1 is done; Phil decided go, KO first and NVDA second (12 Nov).**
-**P2 is done (12 Nov) and awaits review.** Its result: no measurable effect of sentiment,
+**Status, 26 Nov 2026:** P1 to P4 are done and reviewed. **P5 is done and awaits review**
+(see the P5 update at the top); the README's wording goes to Phil to read. P6 (claims
+sync, go public) is what remains.
+**P2 was done on 12 Nov.** Its result: no measurable effect of sentiment,
 in the pre-declared headline and in all three comparison runs.
 
 | # | Milestone | Size | What it proves | Shipped item |
@@ -929,7 +976,10 @@ in the pre-declared headline and in all three comparison runs.
 planned, so it goes first. M3b on the old data is skipped because its result would rest on
 23 samples. P3 doesn't depend on P1 and could run in parallel if Phil wants.
 
-**Open after P2, for Phil and chat Claude:** whether `vaderSentiment`, `textblob` and
+**All three questions below are closed:** the three packages left in P4, the price
+files were committed in P4, and P5 deleted the collector, its verb and the four old CSVs.
+
+**Open after P2, for Phil and chat Claude (as written on 12 Nov):** whether `vaderSentiment`, `textblob` and
 `nltk` leave `requirements.txt` (unused now); what happens to the unused Alpha Vantage
 collector, its `collect-news` verb and the four old CSVs (P5); whether FNSPID price files
 for KO and NVDA may be committed so a clone can run `train-models` (P4).

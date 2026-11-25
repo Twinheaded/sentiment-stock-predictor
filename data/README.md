@@ -14,8 +14,7 @@ Where each dataset in `data/` comes from, what is committed, and how to rebuild 
 | `data/raw/fnspid/rejected_rows.csv` | rows the slice tool rejected (none in this run) | No |
 | `data/interim/finbert_scores/<TICKER>.csv` | FinBERT score of every article title, **with the titles** (P2) | No |
 | `data/processed/daily_sentiment_<TICKER>.csv` | FinBERT scores per trading day for KO and NVDA: counts and means, no text (P2) | **Yes** |
-| `data/raw/sentiment_cache/daily_sentiment_*.csv` | derived daily scores from Alpha Vantage news (2023–2024). **No longer read by the pipeline** | **Yes** |
-| `data/raw/sentiment_cache/raw_news_*.csv`, `alphavantage_*` | raw Alpha Vantage articles | No |
+| `data/raw/sentiment_cache/` | Alpha Vantage news and daily scores from 2025. Nothing reads them; the four daily score files were deleted from the repo in P5. The folder may still exist on the original laptop | No |
 | `data/raw/data_cache/` | yfinance price cache from 2025. Read by the regression pipeline until P4; P3's recorded numbers used it. No longer read | No |
 | `data/raw/stock_data_cache/` | yfinance price cache from 2025. No longer read by the pipeline | No |
 
@@ -286,15 +285,20 @@ instead, or to get another ticker's (a 590 MB download):
 ./.venv/Scripts/python tools/fnspid_slice.py prices
 ```
 
-## Alpha Vantage sentiment (2023–2024): no longer read
+## Alpha Vantage sentiment (2023–2024): removed
 
-**The pipeline stopped reading these files in P2 (PHI-172, 12 Nov 2026).** They stay in
-the repo until P5 decides what happens to them.
+**The pipeline stopped reading these files in P2 (PHI-172, 12 Nov 2026), and P5
+(PHI-175, 26 Nov 2026) deleted them from the repo** together with the collector that
+downloaded the news (`collect-news`) and the tool that analysed them.
 
-The four committed `daily_sentiment_*.csv` files are daily scores derived from Alpha
-Vantage's news API in 2025. The free tier returned only recent articles (AUD-021), and
-the key has since been revoked, so they can't be regenerated. The raw articles exist only
-on the original laptop and are gitignored.
+- They were four `daily_sentiment_*.csv` files under `data/raw/sentiment_cache/`: daily
+  scores derived from Alpha Vantage's news API in 2025. The free tier returned only recent
+  articles (AUD-021), and the key has since been revoked, so they can't be regenerated.
+- Commit `2793ac7` is the last one that holds them. `docs/analysis/finbert-vs-ensemble.md`
+  was computed from them and stays as a historical record.
+- The raw articles were never committed. They exist only on the original laptop, in the
+  same folder, which is gitignored whole.
+- The project now needs no API key and has no `.env.example`.
 
 ## yfinance price caches
 

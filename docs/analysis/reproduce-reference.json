@@ -1,0 +1,171 @@
+{
+  "classification": {
+    "baseline": {
+      "accuracy": 0.4882943143812709,
+      "auc": 0.46789729820439674,
+      "confusion_matrix": [
+        [
+          205,
+          98
+        ],
+        [
+          208,
+          87
+        ]
+      ],
+      "f1": 0.3625,
+      "precision": 0.4702702702702703,
+      "recall": 0.29491525423728815,
+      "specificity": 0.6765676567656765
+    },
+    "comparison": {
+      "baseline_accuracy": 0.4882943143812709,
+      "enhanced_accuracy": 0.5083612040133779,
+      "interval": {
+        "days_only_baseline_right": 67,
+        "days_only_enhanced_right": 79,
+        "difference": 0.020066889632107024,
+        "high": 0.06020066889632107,
+        "level": 0.95,
+        "low": -0.01839464882943144,
+        "n_days": 598,
+        "n_resamples": 10000,
+        "seed": 42
+      },
+      "majority_accuracy": 0.5066889632107023,
+      "majority_direction": "down",
+      "n_days": 598,
+      "verdict": "no measurable effect"
+    },
+    "enhanced": {
+      "accuracy": 0.5083612040133779,
+      "auc": 0.5103764613749511,
+      "confusion_matrix": [
+        [
+          178,
+          125
+        ],
+        [
+          169,
+          126
+        ]
+      ],
+      "f1": 0.46153846153846156,
+      "precision": 0.50199203187251,
+      "recall": 0.4271186440677966,
+      "specificity": 0.5874587458745875
+    },
+    "features": {
+      "baseline": 18,
+      "sentiment": 10
+    },
+    "samples": {
+      "test": 598,
+      "train": 2154,
+      "validation": 239
+    },
+    "seed": {
+      "interval_seed": 42,
+      "model_random_state": 42
+    },
+    "test_days": 598,
+    "test_window": {
+      "first": "2021-06-02",
+      "last": "2023-12-18"
+    },
+    "trading_days": 3521,
+    "up_days_share_in_test": 0.49331103678929766,
+    "verdict": "no measurable effect"
+  },
+  "forecaster": {
+    "dollars": {
+      "naive_forecast_test_dollars": {
+        "mae": 1.9571890341269,
+        "mae_by_day": [
+          1.0175672376478035,
+          1.5397293503220013,
+          2.002865188186233,
+          2.4117296373521957,
+          2.814053757126267
+        ],
+        "rmse": 2.4973387008669112,
+        "rmse_by_day": [
+          1.3312446171365961,
+          1.929892150557476,
+          2.4317432926066123,
+          2.9236454772591784,
+          3.350481856832588
+        ]
+      },
+      "test_dollars": {
+        "mae": 2.64683646540393,
+        "mae_by_day": [
+          1.8263059190695667,
+          2.2250960653581386,
+          2.371792443378245,
+          3.057911727171941,
+          3.753076172041759
+        ],
+        "rmse": 3.3070985694762904,
+        "rmse_by_day": [
+          2.2697046041018996,
+          2.7202725196063517,
+          2.868977877110674,
+          3.6844076834097415,
+          4.508566194860022
+        ]
+      }
+    },
+    "exact": {
+      "naive_forecast_test_dollars": {
+        "forecast_days": 5,
+        "samples": 185
+      },
+      "samples": {
+        "given_up_at_each_boundary": 4,
+        "test": 185,
+        "train": 660,
+        "validation": 69
+      },
+      "scaler_fit_rows": 724,
+      "seed": {
+        "seed": 42
+      },
+      "test_dollars": {
+        "forecast_days": 5,
+        "samples": 185
+      },
+      "training": {
+        "epochs_run": 18,
+        "kept_weights_from_epoch": 13
+      }
+    }
+  },
+  "format": 1,
+  "inputs": {
+    "data/processed/daily_sentiment_KO.csv": "a3a50f747df8e84effd97ae3c0b4d191ab8a1e846b9d53ec223fb01f84a05923",
+    "data/raw/fnspid/prices/IBM.csv": "b279e071488ee226ec767b3fa2fbbfc3db6c28fce259a7e72a260f1e650c4e1a",
+    "data/raw/fnspid/prices/KO.csv": "7592c8323c0333963d5b78a0f7b799f32ac852625f971bef9f225afd602d6e82"
+  },
+  "produced_by": {
+    "command": "python main.py reproduce --write-reference",
+    "environment": {
+      "packages": {
+        "keras": "3.15.0",
+        "matplotlib": "3.11.1",
+        "numpy": "2.2.6",
+        "pandas": "3.0.5",
+        "pandas_ta": "0.4.71b0",
+        "scikit-learn": "1.9.0",
+        "statsmodels": "0.14.6",
+        "tensorflow": "2.21.0"
+      },
+      "platform": "Windows-11-10.0.26200-SP0",
+      "python": "3.12.10"
+    },
+    "git_commit": "98c131da4ec4e99e01bc3963b76285a19570b603",
+    "git_dirty": false
+  },
+  "tolerance_dollars": 0.01,
+  "what": "The numbers `python main.py reproduce` should give from the committed data. Written by `python main.py reproduce --write-reference`; don't edit by hand."
+}

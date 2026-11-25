@@ -17,6 +17,10 @@ Usage:
       python main.py analyze-sentiment
       python main.py train-models
 
+    - The one command (P4): run both pipelines from the committed data and
+      compare the numbers with the committed reference log:
+      python main.py reproduce
+
     - Another ticker from the slice (it needs a company_keywords entry):
       python main.py analyze-sentiment --ticker NVDA
 
@@ -25,6 +29,7 @@ Usage:
 """
 
 import argparse
+import copy
 import json
 import os
 import sys
@@ -141,22 +146,58 @@ def step_1_collect_news(api_key):
 SCORING_STATS_FILE = REPO_ROOT / "docs" / "analysis" / "p2-scoring-stats.json"
 
 
-def _save_scoring_stats(result, check):
-    """Merge one ticker's scoring result into the committed stats file."""
-    stats = {}
-    if SCORING_STATS_FILE.exists():
-        stats = json.loads(SCORING_STATS_FILE.read_text(encoding="utf-8"))
-    entry = stats.setdefault(result["ticker"], {})
+def _without_timings(value):
+    """A copy with every timing left out (keys naming seconds)."""
+    if isinstance(value, dict):
+        return {key: _without_timings(item) for key, item in value.items()
+                if "second" not in key}
+    if isinstance(value, list):
+        return [_without_timings(item) for item in value]
+    return value
+
+
+def merge_scoring_stats(stats, result, check):
+    """Merge one ticker's scoring result into the stats. Returns
+    ``(stats, changed)``.
+
+    The stats file is tracked. A run's timings differ every time, so if
+    nothing but timings would change, the stats are returned as they
+    were and ``changed`` is False (NEW-07): running the verb again on
+    unchanged scores doesn't dirty the repo. Each run's own timings are
+    in its run log.
+    """
+    updated = copy.deepcopy(stats)
+    entry = updated.setdefault(result["ticker"], {})
     if check:
         entry["repeat_check"] = result["repeat_check"]
         entry["repeat_check_seconds"] = result["total_seconds"]
     else:
-        entry.pop("repeat_check", None)
-        entry.pop("repeat_check_seconds", None)
+        # New scores make an earlier repeat check out of date. The same
+        # scores leave it valid, so it is compared without it.
+        repeat = {key: entry.pop(key) for key in
+                  ("repeat_check", "repeat_check_seconds") if key in entry}
+        before = copy.deepcopy(entry)
         entry.update(result)
+        if _without_timings(entry) == _without_timings(before):
+            entry.update(repeat)
+    if _without_timings(updated) == _without_timings(stats):
+        return stats, False
+    return updated, True
+
+
+def _save_scoring_stats(result, check):
+    """Merge one ticker's scoring result into the committed stats file.
+    Returns True if the file was written."""
+    stats = {}
+    if SCORING_STATS_FILE.exists():
+        stats = json.loads(SCORING_STATS_FILE.read_text(encoding="utf-8"))
+    stats, changed = merge_scoring_stats(stats, result, check)
+    if not changed:
+        return False
     SCORING_STATS_FILE.parent.mkdir(parents=True, exist_ok=True)
     SCORING_STATS_FILE.write_text(
         json.dumps(stats, indent=2, sort_keys=True) + "\n", encoding="utf-8")
+    return True
 
 
 def step_2_analyze_sentiment(check=False):
@@ -202,8 +243,11 @@ def _analyze_sentiment(run, score_ticker, check):
     print(f"  Counted in the daily file: {articles['counted_in_daily_file']}")
     print(f"  Trading days / with news:  {articles['trading_days_in_period']} / "
           f"{articles['days_with_news']}")
-    _save_scoring_stats(result, check)
-    print(f"✓ Scoring stats saved to {SCORING_STATS_FILE}")
+    if _save_scoring_stats(result, check):
+        print(f"✓ Scoring stats saved to {SCORING_STATS_FILE}")
+    else:
+        print(f"✓ Scoring stats unchanged apart from timings; "
+              f"{SCORING_STATS_FILE} not rewritten")
 
 
 # --- Pipeline Step 3: Modeling & Evaluation ---
@@ -229,6 +273,7 @@ def step_3_train_models():
                 input_files=[config.PRICE_FILE, config.DAILY_SENTIMENT_FILE],
                 runs_dir=RUNS_DIR) as run:
         _train_models(run)
+    return run
 
 
 def _train_models(run):
@@ -357,6 +402,7 @@ def run_regression_predict():
                 seed={"seed": reg_config.SEED},
                 input_files=[reg_config.PRICE_FILE], runs_dir=RUNS_DIR) as run:
         _regression_predict(run, reg_config)
+    return run
 
 
 def _regression_predict(run, reg_config):
@@ -471,6 +517,98 @@ def run_regression_ensemble():
         run_ensemble_prediction(run=run)
 
 
+# --- The one command: both pipelines, compared with the reference log ---
+
+# The numbers a clone should get. Tracked; written only by
+# `python main.py reproduce --write-reference`, from a clean tree.
+REFERENCE_FILE = REPO_ROOT / "docs" / "analysis" / "reproduce-reference.json"
+
+
+def run_reproduce(write_reference=False):
+    """Run both pipelines from the committed data and compare the numbers
+    with the committed reference log.
+
+    Runs `train-models` and `regression-predict` exactly as configured. Each
+    writes its own run log; both land in one folder,
+    artifacts/runs/<date>-<time>_reproduce/, next to the comparison.
+
+    Exits 0 on a match and 1 on a mismatch. With write_reference=True it
+    writes the reference log instead of comparing, and refuses unless the
+    git tree is clean.
+    """
+    global RUNS_DIR
+    import datetime
+
+    import matplotlib
+
+    # Plots are saved to files; no window is opened, so the command never
+    # waits for someone to close one.
+    matplotlib.use("Agg")
+
+    from src import reproduce
+    from src.config.paths import RUNS_DIR as default_runs_dir
+    from src.run_log import environment, git_state
+
+    reg_config = load_config("regression")
+    git = git_state()          # the code's state before anything runs
+    if write_reference and git["git_dirty"] is not False:
+        print("✗ Error: a reference log can only be written from a clean git "
+              "tree, so that it names the commit whose code produced it.")
+        print(f"  Changed files: {git['git_changed_files']}")
+        sys.exit(1)
+    if not write_reference and not REFERENCE_FILE.exists():
+        print(f"✗ Error: reference log not found: {REFERENCE_FILE}")
+        sys.exit(1)
+
+    from pathlib import Path
+    started = datetime.datetime.now()
+    folder = (Path(RUNS_DIR) if RUNS_DIR else default_runs_dir) / (
+        f"{started:%Y%m%d-%H%M%S}_reproduce")
+    RUNS_DIR = folder
+
+    print_header("Reproduce 1 of 2: classification (train-models)")
+    classification_run = step_3_train_models()
+    print_header("Reproduce 2 of 2: forecaster (regression-predict)")
+    regression_run = run_regression_predict()
+
+    result = reproduce.summarise(
+        json.loads(classification_run.path.read_text(encoding="utf-8")),
+        json.loads(regression_run.path.read_text(encoding="utf-8")))
+
+    if write_reference:
+        reference = reproduce.build_reference(
+            result, git=git,
+            command="python main.py reproduce --write-reference",
+            environment=environment(),
+            tolerance_dollars=reg_config.REPRODUCE_TOLERANCE_DOLLARS)
+        REFERENCE_FILE.write_text(
+            json.dumps(reference, indent=2, sort_keys=True) + "\n",
+            encoding="utf-8", newline="\n")
+        print_header("Reproduce: reference log written")
+        print(f"✓ {REFERENCE_FILE}")
+        print(f"  from git commit {git['git_commit']} (clean tree)")
+        return
+
+    reference = json.loads(REFERENCE_FILE.read_text(encoding="utf-8"))
+    comparison = reproduce.compare(result, reference)
+    (folder / "comparison.json").write_text(
+        json.dumps({"this_run": {"git_commit": git["git_commit"],
+                                 "git_dirty": git["git_dirty"]},
+                    "reference_git_commit": reference["produced_by"]["git_commit"],
+                    **comparison}, indent=2, sort_keys=True) + "\n",
+        encoding="utf-8", newline="\n")
+
+    print_header("Reproduce: result")
+    tree = {False: "clean tree", True: "tree has uncommitted changes",
+            None: "not a git repo"}[git["git_dirty"]]
+    print(f"This run:      git commit {str(git['git_commit'])[:7]}, {tree}.")
+    for line in reproduce.format_comparison(comparison, reference):
+        print(line)
+    print(f"Run logs and plots: {folder}")
+    if not comparison["match"]:
+        sys.exit(1)
+
+
 # --- Main Execution ---
 
 if __name__ == "__main__":
@@ -492,6 +630,8 @@ if __name__ == "__main__":
             "regression-predict",
             "regression-test",
             "regression-ensemble",
+            # both pipelines, compared with the reference log
+            "reproduce",
         ],
         help="The pipeline step to run.",
     )
@@ -516,8 +656,21 @@ if __name__ == "__main__":
             "Folder for this run's log and plots, instead of artifacts/runs/."
         ),
     )
+    parser.add_argument(
+        "--write-reference",
+        action="store_true",
+        help=(
+            "reproduce only: write the reference log instead of comparing "
+            "with it. Refused unless the git tree is clean."
+        ),
+    )
     args = parser.parse_args()
     RUNS_DIR = args.runs_dir
+
+    if args.action == "reproduce" and args.ticker:
+        parser.error("reproduce runs the configured ticker; --ticker isn't allowed")
+    if args.write_reference and args.action != "reproduce":
+        parser.error("--write-reference is for the reproduce verb only")
 
     if args.ticker:
         config = load_config("classification", overrides={"ticker": args.ticker})
@@ -546,6 +699,9 @@ if __name__ == "__main__":
 
     elif args.action == "regression-ensemble":
         run_regression_ensemble()
+
+    elif args.action == "reproduce":
+        run_reproduce(write_reference=args.write_reference)
 
     print("\n" + "=" * 70)
     print("PIPELINE FINISHED".center(70, "="))

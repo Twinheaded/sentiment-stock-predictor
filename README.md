@@ -10,6 +10,11 @@
 >   not Alpha Vantage news and yfinance prices for IBM. See `data/README.md`.
 > - The measured result is in `docs/analysis/p2-results.md`. The result figures
 >   further down this file are not from this code.
+> - Since P4 (PHI-174, 25 Nov 2026) **nothing downloads prices**. The forecaster
+>   reads the committed FNSPID file `data/raw/fnspid/prices/IBM.csv`, not
+>   yfinance, and its measured result is in `docs/analysis/p4-regression.md`.
+>   `python main.py reproduce` runs both pipelines from the committed data and
+>   compares the numbers with `docs/analysis/reproduce-reference.json`.
 >
 > `PROJECT_CONTEXT.md` describes the project as it is today.
 

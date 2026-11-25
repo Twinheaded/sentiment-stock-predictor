@@ -72,6 +72,20 @@ file, config, seeds, metrics and runtime. The two forecast plots are saved in th
 folder. The folder is gitignored. `--runs-dir` sends one run's log elsewhere. Forecast
 dates are now the next weekdays after the last day of data (AUD-017). No number moved.
 
+**Updated 25 Nov 2026 by P4 Phase D (PHI-174, the one command and hygiene):**
+`python main.py reproduce` runs `train-models` and `regression-predict` from the
+committed data and compares their numbers with the committed reference log,
+`docs/analysis/reproduce-reference.json` (`src/reproduce.py`). Classification must be
+identical; the forecaster's dollar errors must be within the tolerance the reference
+states ($0.01, `regression.reproduce_tolerance_dollars`). It prints `RESULT: MATCH` or
+`RESULT: MISMATCH` and exits 0 or 1. The reference is written only by
+`reproduce --write-reference`, which refuses unless the git tree is clean.
+`analyze-sentiment` no longer rewrites its tracked stats file when only timings changed
+(NEW-07). The test suite blocks the outside network for itself and for every program
+it starts (`tests/conftest.py`, `tests/netguard/`; NEW-09). `requirements.txt` lost
+`vaderSentiment`, `textblob`, `nltk`, `yfinance` and the eleven packages only they
+needed.
+
 Everything here was observed on this laptop on 8 Nov 2026 unless marked *estimate* or
 dated otherwise. File references are `path:line` at `2b3f24d` unless a line says P2;
 P2 moved lines in `main.py` and rewrote `src/features/engineering.py` and
@@ -120,7 +134,7 @@ py -3.12 -m venv .venv
 ```
 
 ```bash
-./.venv/Scripts/python -m pytest          # 212 tests; none needs internet since P4; some need the local FNSPID slice
+./.venv/Scripts/python -m pytest          # 233 tests; the network is blocked while they run (P4); some need the local FNSPID slice
 ./.venv/Scripts/python main.py --help
 ```
 
@@ -133,6 +147,7 @@ py -3.12 -m venv .venv
 | `regression-predict` | train GRU, plot backtest + 5-day forecast | the committed `data/raw/fnspid/prices/IBM.csv` (never downloads) |
 | `regression-test` | run the `experiments` sweep (one entry) | same |
 | `regression-ensemble` | GRU + SARIMA on residuals, plot | same |
+| `reproduce` | **The one command (P4).** Runs `train-models` and `regression-predict` as configured and compares their numbers with `docs/analysis/reproduce-reference.json`. Prints `RESULT: MATCH` or `MISMATCH`; exit 0 or 1. `--write-reference` writes the reference instead (clean git tree only) | the committed price files and the committed daily score file. No `MPLBACKEND` needed: it saves plots and opens no window |
 
 The classification verbs take `--ticker NVDA` to use another ticker than the config's.
 The four result runs, the exploratory run (P3) and the report come from
@@ -151,10 +166,11 @@ Headless runs: set `MPLBACKEND=Agg`. Since P4 the plots are saved to the run's f
 under `artifacts/runs/` and then shown with `plt.show()`.
 `PYTHONUTF8=1` is no longer needed; `main.py:30-34` forces UTF-8 output.
 
-**Caution.** `analyze-sentiment` rewrites two **tracked** files. The daily score file
+**Caution.** `analyze-sentiment` writes two **tracked** files. The daily score file
 comes out byte-identical on this laptop (checked twice per ticker in P2), so it doesn't
-dirty `git status`. `docs/analysis/p2-scoring-stats.json` does, because it records the
-run's timings. `tools/harness.py` itself must be run with `PYTHONUTF8=1`.
+dirty `git status`. Since P4 Phase D, `docs/analysis/p2-scoring-stats.json` is left as
+it is when nothing but timings would change; each run's timings are in its run log.
+`tools/harness.py` itself must be run with `PYTHONUTF8=1`.
 
 **Line endings of the daily score files (P3, 18 Nov 2026).** `.gitattributes` holds one
 rule, `data/processed/*.csv -text`, which tells Git never to convert line endings in
@@ -527,9 +543,9 @@ Totals on 8 Nov: 11 fixed, 1 obsolete, 10 open. **After P2: 11 fixed, 1 obsolete
 | NEW-04 | Med | **Fixed by P4 Phase C:** every number-producing verb writes a run log and the plots are saved (`src/run_log.py`, `artifacts/runs/`). *As found:* No run is logged and no plot is saved. Metrics go to stdout only; plots call `plt.show()` with no `savefig`. There is nothing on disk for the README to cite. | `src/evaluation/visualization.py:77,172`; no writes under `artifacts/` |
 | NEW-05 | Med | Regression reports only MinMax-scaled metrics, and `regression-test` labels test-set metrics as "validation". No dollar-scale test metric exists. **Half fixed by P3 Phase B:** all three verbs now print test MAE and RMSE in dollars next to the naive forecast's (`src/models/forecaster.py`, `src/evaluation/regression_metrics.py`). **Fixed by P3 Phase C:** the "validation" numbers in `regression-test` now come from the validation set, and the test set is scored separately in dollars. | `run_regression_test` in `main.py` |
 | NEW-06 | Low | TensorFlow training was unseeded. Early stopping landed on epoch 13 on 8 Nov (July: 17; M3a: 20 vs 10). **Fixed by P3 Phase B:** `set_seed` in `src/models/forecaster.py` seeds Python, NumPy and TensorFlow from `regression.seed` and switches on TensorFlow's deterministic ops. Seed 42 run twice gives identical predictions (largest difference $0.000000). | `docs/analysis/p3-regression-as-found.json`, `repeat_check` |
-| NEW-07 | Low | **Changed by P2.** The daily file is rewritten byte-identically; `docs/analysis/p2-scoring-stats.json` (timings) is what dirties the repo now. *As found:* `analyze-sentiment` overwrites a tracked file, so following the docs dirties the repo. | `src/config/loader.py:84-85` + `.gitignore:40` |
+| NEW-07 | Low | **Fixed by P4 Phase D:** `merge_scoring_stats` in `main.py` leaves the stats file alone when only timings differ (`tests/test_p4_reproduce.py`). **Changed by P2.** The daily file is rewritten byte-identically; `docs/analysis/p2-scoring-stats.json` (timings) is what dirties the repo now. *As found:* `analyze-sentiment` overwrites a tracked file, so following the docs dirties the repo. | `src/config/loader.py:84-85` + `.gitignore:40` |
 | NEW-08 | Low | **Obsolete after P2** (the collector is unused). *As found:* `relevance_score` is collected and never used; 57.6% of IBM-2023 articles score below 0.10 relevance. | `src/sentiment/collector.py:139`; `docs/analysis/finbert-vs-ensemble.md` |
-| NEW-09 | Low | **Half fixed by P4 Phase B:** `test_data_processor` reads the committed IBM file and no test needs internet; a network guard for the suite is Phase D. *As found:* `test_data_processor` needs live internet (yfinance), so the suite fails offline. Since P2, `test_entrypoint_survives_piped_output` also needs the local FNSPID price file, and one FinBERT test skips when the model isn't cached. | `tests/test_data_processor.py:18-25` |
+| NEW-09 | Low | **Fixed by P4 Phases B and D:** `test_data_processor` reads the committed IBM file, and the suite blocks the outside network for itself and for the programs it starts (`tests/conftest.py`, `tests/netguard/sitecustomize.py`); a test that opens a connection fails. *As found:* `test_data_processor` needs live internet (yfinance), so the suite fails offline. Since P2, `test_entrypoint_survives_piped_output` also needs the local FNSPID price file, and one FinBERT test skips when the model isn't cached. | `tests/test_data_processor.py:18-25` |
 | NEW-10 | Info | The repo is private, but the CV calls it a "public portfolio project". | `gh repo view` → `PRIVATE` |
 | NEW-11 | Info | **Partly closed:** `set_seed()` exists since P3 and run logs since P4 Phase C; there is still no `DECISIONS_LOG.md`. *As found:* Global rules not yet applied here: no run log (git SHA, data hash, seed), no `set_seed()`, no `DECISIONS_LOG.md`. (`data/README.md` was added by P1, 11 Nov.) | file listing |
 

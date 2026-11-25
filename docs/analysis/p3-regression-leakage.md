@@ -151,7 +151,7 @@ In the honest pipeline the scaler has seen nothing above the training rows' high
 
 What the forecaster would need before it could take the daily sentiment file. No code was written for this.
 
-- **Data source.** The forecaster reads one cached yfinance price file (`data/raw/data_cache/IBM_2020-01-01_2023-12-31.csv`). The daily sentiment files are built from the FNSPID slice. To join them the forecaster would have to read FNSPID prices, as the classification pipeline does, or the two sources would have to be shown to agree day for day.
+- **Data source.** When this was measured the forecaster read one cached yfinance price file (`data/raw/data_cache/IBM_2020-01-01_2023-12-31.csv`). The daily sentiment files are built from the FNSPID slice. To join them the forecaster would have to read FNSPID prices, as the classification pipeline does, or the two sources would have to be shown to agree day for day.
 - **Ticker.** The forecaster is configured for IBM. The daily sentiment files in `data/processed/` are for KO and NVDA. Either the forecaster moves to one of those, or IBM is added to the slice and scored, if FNSPID covers it well enough.
 - **Period.** The forecaster uses 2020-01-01 to 2023-12-31 (1,006 rows). KO's classification runs use 2010 to 2023, and not every trading day has news. A sequence model needs an unbroken run of days, so days without news need a stated rule (for example a neutral score plus a no-news flag).
 - **Timing.** A day's sentiment may only be used for targets after that day. With 5-day targets, each sample's inputs would have to end before its first target day, as its price inputs do now.
@@ -160,12 +160,10 @@ What the forecaster would need before it could take the daily sentiment file. No
 
 ## 10. How to reproduce
 
-```bash
-./.venv/Scripts/python tools/p3_regression.py --label honest
-```
+These numbers were measured on a cached yfinance price file that is not in the repo, with the code at commits `309a8cb` (as found) and `8ea8091` (honest). Since P4 (PHI-174) the forecaster reads the committed FNSPID price file instead, so today's code can't re-record them, and `tools/p3_regression.py` refuses to run. The forecaster's numbers on the committed file are in `p4-regression.md`.
+
+This report can still be rebuilt from the two records. It trains nothing:
 
 ```bash
 ./.venv/Scripts/python tools/p3_report.py
 ```
-
-The first command retrains the five seeds (about 90 seconds on this laptop's CPU) and rewrites the honest record. The second rewrites this report from the two records and trains nothing.

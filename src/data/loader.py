@@ -1,15 +1,31 @@
-import os
 import numpy as np
 import pandas as pd
 import pandas_ta as ta
-import yfinance as yf
 from sklearn.preprocessing import MinMaxScaler
 
-from src.config.paths import SEQUENCE_CACHE_DIR
+from src.data.prices import load_fnspid_prices, repair_price_seam
 from src.data.splitting import chronological_split
 
+
+def load_forecaster_prices(price_file, start_date, end_date, price_repair):
+    """The forecaster's price history: one committed file, read and repaired.
+
+    Reads ``price_file`` with the project's one price reader, applies the
+    config's ``price_repair`` (see ``src/data/prices.py``), and keeps the
+    rows from ``start_date`` to ``end_date``. Nothing comes from the network: a
+    missing file is an error.
+
+    Returns a frame indexed by ``Date`` with ``Open, High, Low, Close, Volume``.
+    """
+    prices = load_fnspid_prices(price_file)
+    prices = repair_price_seam(prices, price_file, price_repair)
+    in_period = ((prices["Date"] >= pd.Timestamp(start_date))
+                 & (prices["Date"] <= pd.Timestamp(end_date)))
+    return prices.loc[in_period].set_index("Date")
+
+
 def load_and_process_data(
-    ticker,
+    price_file,
     start_date,
     end_date,
     *,
@@ -19,37 +35,16 @@ def load_and_process_data(
     test_size,
     validation_size,
     split_leftover,
+    price_repair,
 ):
-    """Load the price history (cache first) and build the forecaster's data.
+    """Load the committed price file and build the forecaster's data.
 
     See ``build_forecaster_data`` for what comes back. Every setting is
     required: the values live in configs/config.yaml, not here.
     """
-
-    # Repo-root-anchored, not CWD-relative (see config.paths)
-    cache_folder = SEQUENCE_CACHE_DIR
-
-    # Create the folder if it doesn't already exist
-    if not os.path.exists(cache_folder):
-        os.makedirs(cache_folder)
-
-    # Create a unique filename and join it with the folder path
-    filename = os.path.join(cache_folder, f"{ticker}_{start_date}_{end_date}.csv")
-
-    # Check if data is cached locally
-    if os.path.exists(filename):
-        print(f"Loading data from local file: {filename}")
-        df = pd.read_csv(filename, index_col=0, parse_dates=True)
-    else:
-        # Download data if not cached
-        print(f"Downloading data for {ticker}...")
-        df = yf.download(ticker, start=start_date, end=end_date, progress=False)
-
-        if isinstance(df.columns, pd.MultiIndex):
-            # If columns are multi-level (e.g., [('Close', 'CBA.AX')]), flatten them.
-            df.columns = df.columns.get_level_values(0)
-
-        df.to_csv(filename, index_label='Date')
+    df = load_forecaster_prices(price_file, start_date, end_date, price_repair)
+    print(f"Loaded prices: {len(df)} trading days "
+          f"({df.index[0].date()} to {df.index[-1].date()}) from {price_file}")
 
     return build_forecaster_data(
         df,

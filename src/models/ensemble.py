@@ -28,7 +28,7 @@ def run_ensemble_prediction():
 
     # 1. Load and process data
     data = load_and_process_data(
-        config.TICKER,
+        config.PRICE_FILE,
         config.START_DATE,
         config.END_DATE,
         n_steps=config.N_STEPS,
@@ -37,6 +37,7 @@ def run_ensemble_prediction():
         test_size=config.TEST_SIZE,
         validation_size=config.VALIDATION_SIZE,
         split_leftover=config.SPLIT_LEFTOVER,
+        price_repair=config.PRICE_REPAIR,
     )
     # 2. Create and train the Deep Learning model
     # Early stopping and the learning-rate schedule watch the validation set.

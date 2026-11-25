@@ -301,7 +301,7 @@ def run_regression_predict():
 
     print("--- Running Future Prediction ---")
     data = load_and_process_data(
-        reg_config.TICKER,
+        reg_config.PRICE_FILE,
         reg_config.START_DATE,
         reg_config.END_DATE,
         n_steps=reg_config.N_STEPS,
@@ -310,6 +310,7 @@ def run_regression_predict():
         test_size=reg_config.TEST_SIZE,
         validation_size=reg_config.VALIDATION_SIZE,
         split_leftover=reg_config.SPLIT_LEFTOVER,
+        price_repair=reg_config.PRICE_REPAIR,
     )
 
     # Early stopping and the learning-rate schedule watch the validation set.
@@ -341,7 +342,7 @@ def run_regression_test():
     print("--- Running Model Tester ---")
 
     data = load_and_process_data(
-        reg_config.TICKER,
+        reg_config.PRICE_FILE,
         reg_config.START_DATE,
         reg_config.END_DATE,
         n_steps=reg_config.N_STEPS,
@@ -350,6 +351,7 @@ def run_regression_test():
         test_size=reg_config.TEST_SIZE,
         validation_size=reg_config.VALIDATION_SIZE,
         split_leftover=reg_config.SPLIT_LEFTOVER,
+        price_repair=reg_config.PRICE_REPAIR,
     )
     results = []
     print(f"Seed: {reg_config.SEED}")

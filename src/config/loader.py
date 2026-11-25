@@ -105,4 +105,10 @@ def load_config(namespace, config_file=None, overrides=None):
         merged["RAW_NEWS_FILE"] = os.path.join(
             NEWS_CACHE_DIR, f"raw_news_{ticker}_{start}_{end}.csv")
 
+    if namespace == "regression":
+        # Since P4 the forecaster reads the committed FNSPID price file, the
+        # same folder classification reads.
+        merged["PRICE_FILE"] = os.path.join(
+            FNSPID_PRICES_DIR, f"{merged['TICKER']}.csv")
+
     return SimpleNamespace(**merged)

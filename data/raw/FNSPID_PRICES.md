@@ -49,6 +49,37 @@ sha256sum -c data/raw/fnspid_prices.sha256
 `tests/test_p4_data.py` makes the same check, and also checks that nothing else under
 `data/raw/fnspid/` is tracked.
 
+## The seam in IBM.csv, and the one repair this project applies
+
+**The forecaster does not read IBM.csv exactly as it is. It reads it with one repair.**
+The file itself is committed unchanged.
+
+- **The seam.** FNSPID's IBM file joins two downloads on 2020-04-02. IBM spun off Kyndryl
+  in November 2021, and price providers then restated IBM's earlier history: prices
+  divided by 1.046 and volume multiplied by 1.046. The rows from 2020-04-02 on were
+  downloaded after that and are restated. The rows before it were downloaded earlier and
+  are not.
+- **What it does.** Rows before 2020-04-02 sit 4.6% too high in `open`, `high`, `low` and
+  `close`, and 4.4% too low in `volume`, relative to the rest of the file. The join hides
+  a real move: the file's close goes 105.14 to 105.16 on 2020-04-02 (+0.02%), where the
+  true move that day was +4.6%.
+- **The repair.** When the forecaster reads the file, rows dated before 2020-04-02 have
+  their four price columns divided by 1.046 and their volume multiplied by 1.046. That
+  puts the whole file on one scale. 63 of the forecaster's 1,005 rows are repaired
+  (2020-01-02 to 2020-04-01), all of them training data.
+- **Where it lives.** The date, the factor and the columns are in `configs/config.yaml`
+  (`regression.price_repair`); the code is `repair_price_seam` in `src/data/prices.py`.
+- **Only this exact file.** The repair is applied only to the file whose SHA-256 is
+  `b279e071...4e1a` (above). Any other file is refused with an error, so a file that has
+  already been corrected can never be repaired twice.
+- **How it was checked** (25 Nov 2026, against a yfinance download of IBM from 2025 kept
+  on the original laptop): before the repair the ratio of this file's prices to that
+  file's steps from 1.3327 to 1.2741 on 2020-04-02 in all four price columns, a step of
+  1/1.046. After the repair there is no step, and the 2020-04-02 return is +4.62% in
+  both.
+- **KO and NVDA** have no seam on that date in `open` or `close` (checked 25 Nov 2026) and
+  are read as they are. The classification pipeline uses no repair.
+
 ## What is not here
 
 No news text, no other ticker's prices and no source archive is committed. The other
@@ -58,6 +89,6 @@ files of the slice stay on the original laptop and are rebuilt with
 ## Known problems in these files
 
 See "Known problems in the source" in `data/README.md`. In short: rows are newest
-first, the column order varies by file, and `adj close` has a seam in 2020 in some
-files. This project reads `open`, `high`, `low`, `close` and `volume` by name and never
-uses `adj close`.
+first, the column order varies by file, `adj close` has a seam in 2020 in some files,
+and IBM's file has the seam described above in every column. This project reads `open`,
+`high`, `low`, `close` and `volume` by name and never uses `adj close`.

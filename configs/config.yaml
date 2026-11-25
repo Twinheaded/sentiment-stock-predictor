@@ -110,11 +110,28 @@ classification:
   split_leftover: train
 
 regression:
-  # Unchanged by P2: IBM from yfinance, with no sentiment dependency. 2020
-  # gives the sequence model four years of price history.
+  # IBM, with no sentiment dependency. Since P4 (PHI-174) the prices come from
+  # the committed FNSPID file data/raw/fnspid/prices/IBM.csv, the same source
+  # as classification. Nothing is downloaded. The file holds 1,005 trading
+  # days between these dates: 2020-01-02 to 2023-12-28.
   ticker: IBM
   start_date: "2020-01-01"
   end_date: "2023-12-31"
+
+  # --- The one repair applied to the price file (Phil, 25 Nov 2026) ---
+  # FNSPID's IBM file joins two downloads on 2020-04-02. The later rows were
+  # restated by 1.046 after IBM's Kyndryl spin-off (Nov 2021); the earlier
+  # rows were not. So rows BEFORE that date are 4.6% too high in price and
+  # 4.4% too low in volume. They are read divided / multiplied by the factor.
+  # The committed file itself is never changed.
+  # The repair applies only to the file with this SHA-256; any other file is
+  # refused (src/data/prices.py), so a corrected file is never repaired twice.
+  price_repair:
+    file_sha256: b279e071488ee226ec767b3fa2fbbfc3db6c28fce259a7e72a260f1e650c4e1a
+    before_date: "2020-04-02"
+    factor: 1.046
+    divide: [Open, High, Low, Close]
+    multiply: [Volume]
 
   # --- Sequence construction ---
   n_steps: 60        # days per input sequence

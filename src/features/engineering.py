@@ -28,6 +28,9 @@ from typing import Dict, List, Sequence, Tuple
 import numpy as np
 import pandas as pd
 from sklearn.preprocessing import RobustScaler, StandardScaler
+# The one price reader lives in src/data/prices.py (P4); re-exported here
+# because this module's callers have always imported it from here.
+from src.data.prices import load_fnspid_prices
 from src.data.splitting import chronological_split
 
 PRICE_COLUMNS = ["Open", "High", "Low", "Close", "Volume"]
@@ -43,35 +46,6 @@ ARTICLE_FILTERS = {
 _INDICATORS = ["Return", "SMA_10", "EMA_20", "Volatility_10", "Momentum_5",
                "Price_SMA_Ratio", "RSI_14"]
 _LAGGED_INDICATORS = ["Return", "Volatility_10"]
-
-
-def load_fnspid_prices(price_file) -> pd.DataFrame:
-    """Read one FNSPID price file: ``Date, Open, High, Low, Close, Volume``.
-
-    FNSPID's files list the newest row first, use lower-case names, and vary
-    in column order, so columns are read by name and rows are sorted oldest
-    first. ``adj close`` is not used: it has a seam in 2020 (see
-    ``data/README.md``).
-    """
-    raw = pd.read_csv(price_file)
-    raw.columns = [str(name).strip().lower() for name in raw.columns]
-    missing = [c for c in ["date", "open", "high", "low", "close", "volume"]
-               if c not in raw.columns]
-    if missing:
-        raise ValueError(f"{price_file}: missing price column(s) {missing}")
-
-    prices = pd.DataFrame({
-        "Date": pd.to_datetime(raw["date"]),
-        "Open": raw["open"].astype("float64"),
-        "High": raw["high"].astype("float64"),
-        "Low": raw["low"].astype("float64"),
-        "Close": raw["close"].astype("float64"),
-        "Volume": raw["volume"].astype("float64"),
-    })
-    prices = prices.sort_values("Date").reset_index(drop=True)
-    if prices["Date"].duplicated().any():
-        raise ValueError(f"{price_file}: a date appears more than once")
-    return prices
 
 
 def load_daily_scores(sentiment_file, article_filter: str = "all") -> pd.DataFrame:

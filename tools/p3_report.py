@@ -341,7 +341,8 @@ def render(as_found, honest, largest_target_gap):
     w.append("What the forecaster would need before it could take the daily sentiment "
              "file. No code was written for this.")
     w.append("")
-    w.append(f"- **Data source.** The forecaster reads one cached yfinance price file "
+    w.append(f"- **Data source.** When this was measured the forecaster read one "
+             f"cached yfinance price file "
              f"(`{honest['inputs']['price_file']}`). The daily sentiment files are built "
              "from the FNSPID slice. To join them the forecaster would have to read "
              "FNSPID prices, as the classification pipeline does, or the two sources "
@@ -369,17 +370,19 @@ def render(as_found, honest, largest_target_gap):
 
     w.append("## 10. How to reproduce")
     w.append("")
-    w.append("```bash")
-    w.append("./.venv/Scripts/python tools/p3_regression.py --label honest")
-    w.append("```")
+    w.append("These numbers were measured on a cached yfinance price file that is not "
+             "in the repo, with the code at commits `309a8cb` (as found) and "
+             "`8ea8091` (honest). Since P4 (PHI-174) the forecaster reads the "
+             "committed FNSPID price file instead, so today's code can't re-record "
+             "them, and `tools/p3_regression.py` refuses to run. The forecaster's "
+             "numbers on the committed file are in `p4-regression.md`.")
+    w.append("")
+    w.append("This report can still be rebuilt from the two records. It trains "
+             "nothing:")
     w.append("")
     w.append("```bash")
     w.append("./.venv/Scripts/python tools/p3_report.py")
     w.append("```")
-    w.append("")
-    w.append("The first command retrains the five seeds (about 90 seconds on this "
-             "laptop's CPU) and rewrites the honest record. The second rewrites this "
-             "report from the two records and trains nothing.")
     w.append("")
     return "\n".join(w)
 

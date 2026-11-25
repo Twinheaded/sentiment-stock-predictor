@@ -16,12 +16,13 @@ Where each dataset in `data/` comes from, what is committed, and how to rebuild 
 | `data/processed/daily_sentiment_<TICKER>.csv` | FinBERT scores per trading day for KO and NVDA: counts and means, no text (P2) | **Yes** |
 | `data/raw/sentiment_cache/daily_sentiment_*.csv` | derived daily scores from Alpha Vantage news (2023–2024). **No longer read by the pipeline** | **Yes** |
 | `data/raw/sentiment_cache/raw_news_*.csv`, `alphavantage_*` | raw Alpha Vantage articles | No |
-| `data/raw/data_cache/` | yfinance price cache from 2025, read by the regression pipeline | No |
+| `data/raw/data_cache/` | yfinance price cache from 2025. Read by the regression pipeline until P4; P3's recorded numbers used it. No longer read | No |
 | `data/raw/stock_data_cache/` | yfinance price cache from 2025. No longer read by the pipeline | No |
 
 What the pipelines read today: the classification pipeline reads
 `data/raw/fnspid/prices/` and `data/processed/daily_sentiment_<TICKER>.csv`.
-The regression pipeline reads `data/raw/data_cache/` (or downloads from yfinance).
+Since P4 the regression pipeline reads `data/raw/fnspid/prices/IBM.csv`, with one repair
+(see "The committed price files"). Nothing downloads prices.
 
 `data/raw/` is treated as immutable: nothing edits these files after they are written.
 
@@ -104,6 +105,14 @@ for each file (its Git LFS object id).
   AMZN, TSLA and GOOG drops 74–95% in one day (a later share split applied to one half
   only), and the `adj close` of MSFT, AVGO, LLY and KO jumps 3–10%. IBM's seam is on
   2020-04-02. NVDA has none. Prices must be repaired or re-sourced before modelling.
+- **IBM's seam is in every column, and it makes no jump** (found in P4, 24 Nov 2026).
+  Rows before 2020-04-02 are 4.6% too high in `open`, `high`, `low` and `close` and 4.4%
+  too low in `volume`: the later rows were restated by 1.046 after IBM's Kyndryl spin-off
+  (November 2021) and the earlier rows weren't. The join cancels a real +4.6% move, so
+  a "largest one-day change" check doesn't find it. **The forecaster reads those rows
+  repaired** (prices ÷ 1.046, volume × 1.046); the file itself is unchanged. See
+  `data/raw/FNSPID_PRICES.md`. KO and NVDA have no seam on that date in `open` or `close`
+  (checked 25 Nov 2026).
 - **Price column order varies by file** (`date,open,…,volume` or `date,volume,open,…`).
   Read by column name. Rows are newest first.
 - **The archive carries macOS debris:** 7,694 `__MACOSX/._*` entries that end in `.csv`
@@ -140,6 +149,11 @@ sha256sum -c data/raw/fnspid_prices.sha256
 
 Nothing else under `data/raw/fnspid/` is tracked: no news, no other ticker, no archive.
 `tests/test_p4_data.py` checks both the hashes and that.
+
+**IBM.csv is read with one repair** for the seam on 2020-04-02 (rows before it: prices
+÷ 1.046, volume × 1.046). The repair is in `configs/config.yaml`
+(`regression.price_repair`) and applies only to the file with the hash above; the full
+explanation is in `data/raw/FNSPID_PRICES.md`. KO.csv and NVDA.csv are read as they are.
 
 ### What is committed
 
@@ -284,9 +298,11 @@ on the original laptop and are gitignored.
 
 ## yfinance price caches
 
-Since P2 only the regression pipeline uses yfinance prices (`data/raw/data_cache/`).
-The classification pipeline reads FNSPID prices instead.
+**No pipeline reads these since P4 (PHI-174), and no code downloads prices.** Both
+pipelines read the committed FNSPID price files.
 
-Downloaded in 2025 by the pipeline and gitignored. A fresh download today returns
-different (re-adjusted) prices, so results from a clean clone differ (NEW-02 in
-`PROJECT_CONTEXT.md`).
+The caches were downloaded in 2025 and are gitignored, so they exist only on the original
+laptop. P3's forecaster numbers (`docs/analysis/p3-regression-*.json`) were measured on
+`data/raw/data_cache/IBM_2020-01-01_2023-12-31.csv` and stay as measured. A fresh download
+today returns different (re-adjusted) prices, which is why the project stopped using them
+(NEW-02 in `PROJECT_CONTEXT.md`).

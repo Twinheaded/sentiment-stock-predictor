@@ -282,11 +282,12 @@ def capture(outdir):
         load_and_process_data = resolve("load_and_process_data")
 
         rdata = load_and_process_data(
-            rcfg.TICKER, rcfg.START_DATE, rcfg.END_DATE,
+            rcfg.PRICE_FILE, rcfg.START_DATE, rcfg.END_DATE,
             n_steps=rcfg.N_STEPS, feature_columns=rcfg.FEATURE_COLUMNS,
             lookup_step=rcfg.LOOKUP_STEP, test_size=rcfg.TEST_SIZE,
             validation_size=rcfg.VALIDATION_SIZE,
-            split_leftover=rcfg.SPLIT_LEFTOVER)
+            split_leftover=rcfg.SPLIT_LEFTOVER,
+            price_repair=rcfg.PRICE_REPAIR)
         # P3 (PHI-173): the forecaster has a validation set since Phase C.
         for key in ("X_train", "y_train", "X_val", "y_val", "X_test", "y_test"):
             save_npy(f"reg_{key}.npy", rdata[key])

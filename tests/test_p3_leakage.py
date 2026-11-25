@@ -8,8 +8,8 @@ Written before the code. Three groups:
   in the scalers, the training data or the validation data;
 * no sample in an earlier part shares a target day with a later part.
 
-The synthetic tests read no file. Two tests use real data (KO's FNSPID slice
-and the cached IBM file) and are skipped where those files are absent.
+The synthetic tests read no file. One test uses KO's committed price file,
+and one reads P3's two committed records.
 """
 import inspect
 import json
@@ -20,7 +20,7 @@ import pandas as pd
 import pytest
 
 from src.config.loader import load_config
-from src.config.paths import REPO_ROOT, SEQUENCE_CACHE_DIR
+from src.config.paths import REPO_ROOT
 from src.data.splitting import chronological_split
 
 FEATURES = ["Open", "High", "Low", "Close", "Volume",
@@ -291,35 +291,27 @@ def test_ko_still_splits_2154_239_598():
         2154, 239, 598)
 
 
-def test_ibms_test_set_is_the_185_samples_phase_b_scored():
-    from src.data.loader import load_and_process_data
-    from src.evaluation.regression_metrics import to_dollars
+def test_p3s_two_records_were_scored_on_the_same_185_test_samples():
+    """P3's as-found and honest records, as committed.
 
-    cfg = load_config("regression")
-    cache = os.path.join(
-        SEQUENCE_CACHE_DIR, f"{cfg.TICKER}_{cfg.START_DATE}_{cfg.END_DATE}.csv")
-    if not os.path.exists(cache):
-        pytest.skip("the cached IBM price file is not on this machine")
-    as_found = json.loads(
-        (REPO_ROOT / "docs" / "analysis" / "p3-regression-as-found.json")
-        .read_text(encoding="utf-8"))["data"]
+    Until P4 this test rebuilt the test set from the cached yfinance file and
+    compared it with the as-found record. Since P4 (PHI-174) the forecaster
+    reads the committed FNSPID file, so P3's cache can't be rebuilt by today's
+    code; the live split is checked in tests/test_p4_forecaster.py. What can
+    still be checked is that P3's two records agree with each other.
+    """
+    analysis = REPO_ROOT / "docs" / "analysis"
+    as_found = json.loads((analysis / "p3-regression-as-found.json")
+                          .read_text(encoding="utf-8"))["data"]
+    honest = json.loads((analysis / "p3-regression-honest.json")
+                        .read_text(encoding="utf-8"))["data"]
 
-    data = load_and_process_data(
-        cfg.TICKER, cfg.START_DATE, cfg.END_DATE,
-        n_steps=cfg.N_STEPS, feature_columns=cfg.FEATURE_COLUMNS,
-        lookup_step=cfg.LOOKUP_STEP, test_size=cfg.TEST_SIZE,
-        validation_size=cfg.VALIDATION_SIZE,
-        split_leftover=cfg.SPLIT_LEFTOVER)
-
-    assert (len(data["X_train"]), len(data["X_val"]), len(data["X_test"])) == (
-        661, 69, 185)
-    first_target_days = [str(np.datetime64(d, "D")) for d in data["test_dates"]]
-    assert first_target_days == as_found["test_sample_first_target_days"]
-    assert first_target_days[0] == "2023-03-31"
-    assert first_target_days[-1] == "2023-12-22"
-    last_target_day = str(np.datetime64(data["sample_target_dates"][-1, -1], "D"))
-    assert last_target_day == "2023-12-29"
-    # The same targets in dollars, whichever scaler they went through.
+    assert (honest["train_samples"], honest["validation_samples"],
+            honest["test_samples"]) == (661, 69, 185)
+    days = honest["test_sample_first_target_days"]
+    assert days == as_found["test_sample_first_target_days"]
+    assert len(days) == 185
+    assert (days[0], days[-1]) == ("2023-03-31", "2023-12-22")
     np.testing.assert_allclose(
-        to_dollars(data["y_test"], data["scalers"]["Close"]),
+        np.array(honest["test_targets_dollars"]),
         np.array(as_found["test_targets_dollars"]), atol=1e-3)

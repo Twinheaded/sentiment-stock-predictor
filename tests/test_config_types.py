@@ -74,6 +74,8 @@ EXPECTED_TYPES = {
         "LEARNING_RATE": float,
         "EARLY_STOPPING": bool,
         "PATIENCE": int,
+        "PRICE_REPAIR": dict,
+        "PRICE_FILE": str,
         "SARIMA_ORDER": tuple,
         "SARIMA_SEASONAL_ORDER": tuple,
         "EXPERIMENTS": list,

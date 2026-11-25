@@ -1,30 +1,33 @@
-import os
-import pandas as pd
-from src.data.loader import load_and_process_data
+import hashlib
+
 from src.config.loader import load_config
-from src.config.paths import SEQUENCE_CACHE_DIR
+from src.data.loader import load_and_process_data
 
 config = load_config("regression")
+
 
 def test_load_and_process_data():
     """
     Tests the load_and_process_data function to ensure it returns the correct dictionary structure
     and that the data shapes are as expected.
+
+    Since P4 (PHI-174) it reads the committed FNSPID price file. It used to
+    download a year of prices from yfinance, so the suite needed the internet
+    (NEW-09).
     """
-    # Use a small portion of the data for quick testing
-    test_start_date = "2021-01-01"
-    test_end_date = "2022-01-01"
-    
+    before = hashlib.sha256(open(config.PRICE_FILE, "rb").read()).hexdigest()
+
     data = load_and_process_data(
-        ticker=config.TICKER,
-        start_date=test_start_date,
-        end_date=test_end_date,
+        config.PRICE_FILE,
+        config.START_DATE,
+        config.END_DATE,
         n_steps=config.N_STEPS,
         feature_columns=config.FEATURE_COLUMNS,
         lookup_step=config.LOOKUP_STEP,
         test_size=config.TEST_SIZE,
         validation_size=config.VALIDATION_SIZE,
         split_leftover=config.SPLIT_LEFTOVER,
+        price_repair=config.PRICE_REPAIR,
     )
 
     # 1. Check if the returned object is a dictionary
@@ -41,13 +44,9 @@ def test_load_and_process_data():
     assert data["X_train"].shape[2] == len(config.FEATURE_COLUMNS)
     assert data["X_test"].shape[1] == config.N_STEPS
     assert data["X_test"].shape[2] == len(config.FEATURE_COLUMNS)
-    
+
     # 4. Check if the scalers dictionary is created correctly
     assert "Close" in data["scalers"]
 
-    # 5. Clean up the created cache file
-    cache_file = os.path.join(
-        SEQUENCE_CACHE_DIR, f"{config.TICKER}_{test_start_date}_{test_end_date}.csv"
-    )
-    if os.path.exists(cache_file):
-        os.remove(cache_file)
+    # 5. Reading leaves the committed price file exactly as it was
+    assert hashlib.sha256(open(config.PRICE_FILE, "rb").read()).hexdigest() == before

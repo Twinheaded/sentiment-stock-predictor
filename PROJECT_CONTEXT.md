@@ -47,7 +47,22 @@ files for KO, NVDA and IBM are committed, byte for byte, with the dataset's cred
 licence in `data/raw/FNSPID_PRICES.md` and their hashes in `data/raw/fnspid_prices.sha256`.
 A clone can now run `train-models` without a download. `.gitattributes` gained two rules
 (the price files and the hash file are never line-ending-converted). No classification
-number moved. The forecaster still reads the yfinance cache until Phase B.
+number moved.
+
+**Updated 25 Nov 2026 by P4 Phase B (PHI-174, the forecaster on the committed file):**
+the forecaster reads `data/raw/fnspid/prices/IBM.csv` through the project's one price
+reader (`src/data/prices.py`), with one repair: the 63 rows before 2020-04-02 have
+prices divided by 1.046 and volume multiplied by 1.046, because the file joins two
+downloads on different scales there (`data/raw/FNSPID_PRICES.md`). The repair is in
+`configs/config.yaml` and applies only to that exact file. No code downloads prices;
+`yfinance` is no longer imported. The numbers were recorded again on this file
+(`docs/analysis/p4-regression.md`): **the forecaster still does not beat the naive
+forecast** (honest test MAE $2.66 mean over five seeds against $1.96; below it on
+0 of 5 seeds), and the leaks had made its error look $0.31 smaller (as found
+$2.35). The as-found numbers come from commit `309a8cb`'s unchanged code reading a
+derived copy of the same repaired rows; 49 of its 5,025 input cells are one unit
+in the last place off, all training data (report, section 3). P3's numbers stay as
+measured on the old yfinance cache. No classification number moved.
 
 Everything here was observed on this laptop on 8 Nov 2026 unless marked *estimate* or
 dated otherwise. File references are `path:line` at `2b3f24d` unless a line says P2;
@@ -97,7 +112,7 @@ py -3.12 -m venv .venv
 ```
 
 ```bash
-./.venv/Scripts/python -m pytest          # 67 tests; one needs internet (yfinance), some need the local FNSPID slice
+./.venv/Scripts/python -m pytest          # 184 tests; none needs internet since P4; some need the local FNSPID slice
 ./.venv/Scripts/python main.py --help
 ```
 
@@ -107,7 +122,7 @@ py -3.12 -m venv .venv
 | `train-models` | merge FNSPID prices + daily scores, train baseline vs enhanced RF, print metrics | the committed daily score file and `data/raw/fnspid/prices/<TICKER>.csv` (gitignored; rebuild per `data/README.md`) |
 | `run-all` | `analyze-sentiment`, then `train-models` | both of the above |
 | `collect-news` | **Legacy.** Alpha Vantage news → `raw_news_*.csv`. Nothing reads its output since P2 | `ALPHA_VANTAGE_API_KEY` (key revoked, so this exits 1) |
-| `regression-predict` | train GRU, plot backtest + 5-day forecast | price cache or internet |
+| `regression-predict` | train GRU, plot backtest + 5-day forecast | the committed `data/raw/fnspid/prices/IBM.csv` (never downloads) |
 | `regression-test` | run the `experiments` sweep (one entry) | same |
 | `regression-ensemble` | GRU + SARIMA on residuals, plot | same |
 
@@ -115,12 +130,14 @@ The classification verbs take `--ticker NVDA` to use another ticker than the con
 The four result runs, the exploratory run (P3) and the report come from
 `./.venv/Scripts/python tools/p2_results.py`. Add `--compare-with HEAD` to write nothing
 and check every committed run's numbers against a fresh run.
-The forecaster's five-seed record comes from
-`./.venv/Scripts/python tools/p3_regression.py --label honest` (P3; it reads the cached
-IBM price file and never downloads), and the leakage report from
-`./.venv/Scripts/python tools/p3_report.py`, which trains nothing. The as-found record
-(the leaky "before") was written at commit `309a8cb` and can't be rewritten by today's
-code.
+The forecaster's five-seed record on the committed IBM file comes from
+`./.venv/Scripts/python tools/p4_regression.py --label honest` (P4), and its report from
+`./.venv/Scripts/python tools/p4_report.py`, which trains nothing. The as-found record
+(the leaky "before") is written by commit `309a8cb`'s own code, unchanged, in a
+separate worktree: `tools/p4_as_found.py` (`prepare`, `check`, `run`). P3's records
+were measured on the old yfinance cache and stay as they are:
+`tools/p3_regression.py` refuses to run, and `tools/p3_report.py` still rebuilds P3's
+report from them.
 
 Headless runs: set `MPLBACKEND=Agg` (plots call `plt.show()` and are never saved).
 `PYTHONUTF8=1` is no longer needed; `main.py:30-34` forces UTF-8 output.
@@ -179,9 +196,10 @@ CLASSIFICATION (since P2, PHI-172)
  (legacy, unused: Alpha Vantage API ──► src/sentiment/collector.py ──► raw_news_*.csv)
 
 REGRESSION
- yfinance or data/raw/data_cache ──► src/data/loader.py: load_and_process_data → build_forecaster_data
+ data/raw/fnspid/prices/IBM.csv ──► src/data/prices.py: load_fnspid_prices → repair_price_seam (P4)
+                                 ──► src/data/loader.py: load_and_process_data → build_forecaster_data
                                      indicators → src/data/splitting.py: chronological_split
-                                     (661 train / 69 validation / 185 test, 4 samples given up at each boundary)
+                                     (660 train / 69 validation / 185 test, 4 samples given up at each boundary)
                                      → MinMax scalers fit on the TRAINING rows only → sequences
                                  ──► src/models/regression.py: create_dl_model (Keras Sequential)
                                  ──► src/models/forecaster.py: train_forecaster (seeded; early stopping
@@ -494,14 +512,14 @@ Totals on 8 Nov: 11 fixed, 1 obsolete, 10 open. **After P2: 11 fixed, 1 obsolete
 | ID | Sev | Finding | Evidence |
 |---|---|---|---|
 | NEW-01 | Med | **Fixed in P2** (targets are computed for day T from T's own prices; a row with no target is dropped; `tests/test_p2_pipeline.py`). *As found:* **The last row gets a made-up label.** Its next close is NaN, `NaN > 0` is False, so it's labelled "down" and kept. It is the last of the 23 test samples. | `src/features/engineering.py:116-121`; probe: 2023-12-29, `future_close` NaN, `target` 0; `y_test[-1] = 0` |
-| NEW-02 | High | **Half closed by P4 Phase A.** The FNSPID price files for KO, NVDA and IBM are committed byte for byte (`tests/test_p4_data.py` checks their hashes), so a clone can run classification with no download. Regression still reads a gitignored yfinance cache until P4 Phase B. *After P2:* classification no longer used yfinance, but FNSPID prices were gitignored, so a clone had to rebuild them (a 590 MB download). *As found:* **A fresh clone can't reproduce the numbers.** Price caches are gitignored, so a clone downloads from yfinance, which now returns dividend-adjusted prices ~2.5% lower than the 2025 cache (volume identical). Baseline AUC becomes 0.2917 instead of 0.3000. | `.gitignore:27-28`; clean-export run; max relative price difference 0.0253. Breaks shipped #1 and M3a's "clone and run to identical numbers" |
+| NEW-02 | High | **Half closed by P4 Phase A.** The FNSPID price files for KO, NVDA and IBM are committed byte for byte (`tests/test_p4_data.py` checks their hashes), so a clone can run classification with no download. **Closed by P4 Phase B:** regression reads the committed IBM file too, and no code downloads prices. *After P2:* classification no longer used yfinance, but FNSPID prices were gitignored, so a clone had to rebuild them (a 590 MB download). *As found:* **A fresh clone can't reproduce the numbers.** Price caches are gitignored, so a clone downloads from yfinance, which now returns dividend-adjusted prices ~2.5% lower than the 2025 cache (volume identical). Baseline AUC becomes 0.2917 instead of 0.3000. | `.gitignore:27-28`; clean-export run; max relative price difference 0.0253. Breaks shipped #1 and M3a's "clone and run to identical numbers" |
 | NEW-03 | Low | **Fixed in P2** (every trading day is kept; lags and indicators count trading days; weekend and holiday articles feed the next trading day). *As found:* The inner join skips days. Indicators and lags are computed over joined rows, not trading days, and 6 of 150 "next-day" targets span 2 trading days. 30 of 181 sentiment days (weekends/holidays) are dropped, not rolled forward. | `src/features/engineering.py:79-85,140-145`; gap counts {1: 144, 2: 6} |
 | NEW-04 | Med | No run is logged and no plot is saved. Metrics go to stdout only; plots call `plt.show()` with no `savefig`. There is nothing on disk for the README to cite. | `src/evaluation/visualization.py:77,172`; no writes under `artifacts/` |
 | NEW-05 | Med | Regression reports only MinMax-scaled metrics, and `regression-test` labels test-set metrics as "validation". No dollar-scale test metric exists. **Half fixed by P3 Phase B:** all three verbs now print test MAE and RMSE in dollars next to the naive forecast's (`src/models/forecaster.py`, `src/evaluation/regression_metrics.py`). **Fixed by P3 Phase C:** the "validation" numbers in `regression-test` now come from the validation set, and the test set is scored separately in dollars. | `run_regression_test` in `main.py` |
 | NEW-06 | Low | TensorFlow training was unseeded. Early stopping landed on epoch 13 on 8 Nov (July: 17; M3a: 20 vs 10). **Fixed by P3 Phase B:** `set_seed` in `src/models/forecaster.py` seeds Python, NumPy and TensorFlow from `regression.seed` and switches on TensorFlow's deterministic ops. Seed 42 run twice gives identical predictions (largest difference $0.000000). | `docs/analysis/p3-regression-as-found.json`, `repeat_check` |
 | NEW-07 | Low | **Changed by P2.** The daily file is rewritten byte-identically; `docs/analysis/p2-scoring-stats.json` (timings) is what dirties the repo now. *As found:* `analyze-sentiment` overwrites a tracked file, so following the docs dirties the repo. | `src/config/loader.py:84-85` + `.gitignore:40` |
 | NEW-08 | Low | **Obsolete after P2** (the collector is unused). *As found:* `relevance_score` is collected and never used; 57.6% of IBM-2023 articles score below 0.10 relevance. | `src/sentiment/collector.py:139`; `docs/analysis/finbert-vs-ensemble.md` |
-| NEW-09 | Low | `test_data_processor` needs live internet (yfinance), so the suite fails offline. Since P2, `test_entrypoint_survives_piped_output` also needs the local FNSPID price file, and one FinBERT test skips when the model isn't cached. | `tests/test_data_processor.py:18-25` |
+| NEW-09 | Low | **Half fixed by P4 Phase B:** `test_data_processor` reads the committed IBM file and no test needs internet; a network guard for the suite is Phase D. *As found:* `test_data_processor` needs live internet (yfinance), so the suite fails offline. Since P2, `test_entrypoint_survives_piped_output` also needs the local FNSPID price file, and one FinBERT test skips when the model isn't cached. | `tests/test_data_processor.py:18-25` |
 | NEW-10 | Info | The repo is private, but the CV calls it a "public portfolio project". | `gh repo view` → `PRIVATE` |
 | NEW-11 | Info | Global rules not yet applied here: no run log (git SHA, data hash, seed), no `set_seed()`, no `DECISIONS_LOG.md`. (`data/README.md` was added by P1, 11 Nov.) | file listing |
 
@@ -530,7 +548,7 @@ by P2 say so. The CV and case study still need rewording from P5's numbers (P6).
 | C6 | "repaired the test suite" | Supported | 7 passed (was 0 collected) |
 | C7 | "proved every deterministic artifact bit-identical before and after refactoring" | Supported | PHI-76 close-out; reconfirmed today: 27 identical vs `p5` |
 | C8 | "adding sentiment features lifted classification F1 from 0.22 to 0.57 on 35 features" | **Contradicted** | *After P2:* KO on FNSPID gives F1 0.3625 → 0.4615 on 28 features, and by the pre-declared rule sentiment has no measurable effect. *On 8 Nov:* this repo gave F1 0.3810 → 0.5185 (35 features was right). 0.22 → 0.57 comes from the submitted 2025 report's run, which today's code and data don't reproduce. NEW-01 also affects one test label. |
-| C9 | "leakage fix and migration to the FNSPID dataset in progress" | **Out of date** (P3) | both are done for what they covered: the classification pipeline runs on FNSPID (P1, P2) and the regression leakage is fixed and measured (P3, `docs/analysis/p3-regression-leakage.md`). The forecaster itself still reads yfinance IBM data |
+| C9 | "leakage fix and migration to the FNSPID dataset in progress" | **Out of date** (P3) | both are done for what they covered: the classification pipeline runs on FNSPID (P1, P2) and the regression leakage is fixed and measured (P3, `docs/analysis/p3-regression-leakage.md`). Since P4 the forecaster reads FNSPID's IBM price file too (`docs/analysis/p4-regression.md`) |
 | C10 | Summary: ML pipelines "built and audited … with a focus on reproducibility and honest evaluation" | **Not yet** (for this project) | the audit is real, but the README still carries fabricated results and a clone doesn't reproduce (AUD-002, NEW-02) |
 
 ### Case study
@@ -655,7 +673,7 @@ below no longer exists. The notes below are kept as the 8 Nov record.
 - **Both targets exist**; the strict one (close above the same day's open) is the headline.
 - **Result: no measurable effect** in the headline and in all three comparison runs (§5).
 - **Still to do from this list:** unify the two pipelines' date windows (regression is
-  still IBM 2020–2023 from yfinance), and a run log under `artifacts/` (P4). P2 writes
+  still IBM 2020–2023, since P4 from FNSPID's IBM file), and a run log under `artifacts/` (P4). P2 writes
   its run record to `docs/analysis/p2-results-data.json`.
 
 ### M6 — honest README (PHI-79)
@@ -766,7 +784,7 @@ TensorFlow regression gains nothing (no GPU on native Windows). **Recommendation
 3. **Licence ambiguity** (BY-NC vs "rights released"). Non-commercial portfolio use fits
    either reading; don't commit raw article text (matches the current policy for Alpha
    Vantage dumps).
-4. **yfinance drift** (NEW-02): any path that downloads prices at run time can't reproduce.
+4. **yfinance drift** (NEW-02): any path that downloads prices at run time can't reproduce. **Closed by P4 Phase B:** no code downloads prices.
 5. **The real effect may be null. P2 measured exactly that:** on 598 KO test days the
    enhanced model scored 50.8%, the baseline 48.8% and the majority guess 50.7%; the
    interval for the difference (−1.8 to +6.0 points) includes zero. The README and the CV

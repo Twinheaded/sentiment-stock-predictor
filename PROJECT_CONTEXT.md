@@ -96,17 +96,48 @@ forecaster **within tolerance** (largest difference $0.0000006 against a toleran
 $0.01), `RESULT: MATCH`, and `git status` clean afterwards. `pytest` in the clone: 233
 passed, none skipped, network blocked. The harness baseline is now `.baseline/phi174`.
 
-**A limit found in Phase E: the forecaster repeats to about a millionth of a dollar,
-not bit for bit.** Every forecaster run on this laptop up to 20:04 on 25 Nov gave seed
-42 a test MAE of 2.64683646540393 (the value in the reference log and in
-`p4-regression-honest.json`). Every run from 20:05 on gave 2.64683637184303, in the
-working folder and in the clone, with the working `.venv` and with the new one (nine
-runs, all the same). Sample counts, epochs and the naive forecast are identical; only
-the trained network's errors moved, by at most $0.0000006. The cause is not known: same
-code, same data, same package versions, on mains power, no power events logged.
-Classification is unaffected. The reports give dollars to the cent, so no reported
-figure changes. Earlier statements that seed 42 "run twice is identical" are true of
-the two runs each record made back to back.
+**A limit found in Phase E: the forecaster varies from run to run in about the seventh
+decimal place of a dollar, with TensorFlow's deterministic mode on.** (Corrected on
+25 Nov 2026 after chat Claude's review: an earlier version of this paragraph said the
+numbers switched once, at 20:05. The run logs show otherwise.) What the run logs
+show, read from every `regression-predict` log under `artifacts/runs` in the working
+folder (10) and in the clean clone (3):
+
+- **13 runs of seed 42 on 25 Nov, 18:45 to 20:30, gave 3 different results.**
+
+  | Result | Test MAE | Lowest validation loss | Runs | When |
+  |---|---|---|---|---|
+  | A | 2.64683646540393 | 0.002496883971616626 | 3 | 18:45, 20:04, 20:04 |
+  | B | 2.6468366353410757 | 0.002496883738785982 | 3 | 18:49, 19:59, 20:07 |
+  | C | 2.64683637184303 | 0.002496883738785982 | 7 | 20:05, 20:18, 20:22, 20:24, 20:26, 20:28, 20:30 |
+
+- **A is the value in the reference log and in `p4-regression-honest.json`.** The
+  `regression-ensemble` run at 18:46 trains the same network and also gave A.
+- **The largest gap between any two results is $0.00000064** (A against B), over the
+  twelve dollar values each log holds (MAE, RMSE and both for each of the five
+  forecast days). All twelve differ between every pair. The largest gap in the test
+  MAE itself is $0.00000026 (B against C).
+- **A differs from B and C in training:** its lowest validation loss is different. **B
+  and C have the same lowest validation loss and differ only in the test errors**, so
+  as far as the logs show they part after training, when the test set is scored.
+- **It follows neither a time nor a commit.** The results are interleaved all
+  evening. At commit `f9b9f3d` with a clean tree, 20:05 gave C and 20:07 gave B. At
+  `d1737ab` with uncommitted changes, 18:45 gave A and 18:49 gave B. At `98c131d`
+  both runs gave A.
+- **What is the same in all 13:** the sample counts, the 18 epochs and the epoch the
+  weights were kept from, the seed, the input file's hash and the naive forecast.
+- All 7 runs made by `reproduce` after the reference log was written gave C, in the
+  working folder and in the clone, with the working `.venv` and with the new one.
+  That is why the clone reported "within tolerance" ($0.0000006 from A).
+- Three more runs from a dry run of `reproduce` wrote their logs to a temporary folder
+  that was deleted; they are not counted here.
+
+The cause is not known and is not part of P4 (PHI-182). Phil's decision of 25 Nov:
+run-to-run variation is accepted as a stated limit, and the reference log stays as it
+is. Classification is unaffected. The reports give dollars to the cent, so no reported
+figure changes. Statements elsewhere that seed 42 "run twice is identical" are true
+of the two runs each record made one after the other in one command; they don't mean
+every run is identical.
 
 Everything here was observed on this laptop on 8 Nov 2026 unless marked *estimate* or
 dated otherwise. File references are `path:line` at `2b3f24d` unless a line says P2;
@@ -464,8 +495,10 @@ Test error in dollars over all 5 forecast days (GRU as configured):
 | Naive forecast (each day = the last known close) | 1.80 | 2.31 | |
 
 The forecaster's error is above the naive forecast's on all five seeds, even with both
-leaks helping it. Repeatability: seed 42 run twice gives identical predictions, and
-`main.py regression-predict` in a separate process gives the same $2.16.
+leaks helping it. Repeatability: seed 42 run twice in one command gives identical
+predictions, and `main.py regression-predict` in a separate process gives the same
+$2.16. (P4 later found that separate runs can differ in about the seventh decimal
+place: see "A limit found in Phase E" at the top.)
 
 ### P3 Phase C status (24 Nov 2026, PHI-173): the leaks fixed
 
@@ -566,7 +599,7 @@ Totals on 8 Nov: 11 fixed, 1 obsolete, 10 open. **After P2: 11 fixed, 1 obsolete
 | NEW-03 | Low | **Fixed in P2** (every trading day is kept; lags and indicators count trading days; weekend and holiday articles feed the next trading day). *As found:* The inner join skips days. Indicators and lags are computed over joined rows, not trading days, and 6 of 150 "next-day" targets span 2 trading days. 30 of 181 sentiment days (weekends/holidays) are dropped, not rolled forward. | `src/features/engineering.py:79-85,140-145`; gap counts {1: 144, 2: 6} |
 | NEW-04 | Med | **Fixed by P4 Phase C:** every number-producing verb writes a run log and the plots are saved (`src/run_log.py`, `artifacts/runs/`). *As found:* No run is logged and no plot is saved. Metrics go to stdout only; plots call `plt.show()` with no `savefig`. There is nothing on disk for the README to cite. | `src/evaluation/visualization.py:77,172`; no writes under `artifacts/` |
 | NEW-05 | Med | Regression reports only MinMax-scaled metrics, and `regression-test` labels test-set metrics as "validation". No dollar-scale test metric exists. **Half fixed by P3 Phase B:** all three verbs now print test MAE and RMSE in dollars next to the naive forecast's (`src/models/forecaster.py`, `src/evaluation/regression_metrics.py`). **Fixed by P3 Phase C:** the "validation" numbers in `regression-test` now come from the validation set, and the test set is scored separately in dollars. | `run_regression_test` in `main.py` |
-| NEW-06 | Low | TensorFlow training was unseeded. Early stopping landed on epoch 13 on 8 Nov (July: 17; M3a: 20 vs 10). **Fixed by P3 Phase B:** `set_seed` in `src/models/forecaster.py` seeds Python, NumPy and TensorFlow from `regression.seed` and switches on TensorFlow's deterministic ops. Seed 42 run twice gives identical predictions (largest difference $0.000000). | `docs/analysis/p3-regression-as-found.json`, `repeat_check` |
+| NEW-06 | Low | TensorFlow training was unseeded. Early stopping landed on epoch 13 on 8 Nov (July: 17; M3a: 20 vs 10). **Fixed by P3 Phase B:** `set_seed` in `src/models/forecaster.py` seeds Python, NumPy and TensorFlow from `regression.seed` and switches on TensorFlow's deterministic ops. Seed 42 run twice in one command gives identical predictions (largest difference $0.000000). **Limit found in P4 Phase E:** separate runs of the same seed are not always identical. 13 `regression-predict` runs on 25 Nov gave 3 results, at most $0.00000064 apart, with deterministic ops on (see "A limit found in Phase E" at the top; cause: PHI-182). | `docs/analysis/p3-regression-as-found.json`, `repeat_check` |
 | NEW-07 | Low | **Fixed by P4 Phase D:** `merge_scoring_stats` in `main.py` leaves the stats file alone when only timings differ (`tests/test_p4_reproduce.py`). **Changed by P2.** The daily file is rewritten byte-identically; `docs/analysis/p2-scoring-stats.json` (timings) is what dirties the repo now. *As found:* `analyze-sentiment` overwrites a tracked file, so following the docs dirties the repo. | `src/config/loader.py:84-85` + `.gitignore:40` |
 | NEW-08 | Low | **Obsolete after P2** (the collector is unused). *As found:* `relevance_score` is collected and never used; 57.6% of IBM-2023 articles score below 0.10 relevance. | `src/sentiment/collector.py:139`; `docs/analysis/finbert-vs-ensemble.md` |
 | NEW-09 | Low | **Fixed by P4 Phases B and D:** `test_data_processor` reads the committed IBM file, and the suite blocks the outside network for itself and for the programs it starts (`tests/conftest.py`, `tests/netguard/sitecustomize.py`); a test that opens a connection fails. *As found:* `test_data_processor` needs live internet (yfinance), so the suite fails offline. Since P2, `test_entrypoint_survives_piped_output` also needs the local FNSPID price file, and one FinBERT test skips when the model isn't cached. | `tests/test_data_processor.py:18-25` |
@@ -843,9 +876,12 @@ TensorFlow regression gains nothing (no GPU on native Windows). **Recommendation
    leakage, sentiment may add nothing measurable; the README must be allowed to say so.
    P1 adds the bar to clear: every listed ticker closed up on 52–54% of days, so "always
    guess up" scores 53.9% in KO's test window. Report it beside every accuracy figure.
-6. **TensorFlow nondeterminism** (NEW-06). Closed on this laptop by P3: training is seeded
-   and deterministic, and a seed run twice gives identical predictions. Not yet checked
-   on another machine, where oneDNN could still give slightly different numbers.
+6. **TensorFlow nondeterminism** (NEW-06). Mostly closed on this laptop by P3: training
+   is seeded with deterministic ops on, and a seed run twice in one command gives
+   identical predictions. **Not fully closed:** P4 found that separate runs of the same
+   seed on this laptop can differ in about the seventh decimal place of a dollar (3
+   results in 13 runs; cause unknown, PHI-182). Not yet checked on another machine,
+   where the difference could be larger.
 6b. **The forecaster loses to a naive forecast** (P3). Honest test MAE $2.73 against $1.80,
    on all five seeds. Any public claim about the forecaster has to say so, and P7's go
    decision should weigh it (notes in §9 of the leakage report).

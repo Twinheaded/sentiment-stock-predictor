@@ -142,6 +142,7 @@ In the honest pipeline the scaler has seen nothing above the training rows' high
 - As found: seed 42 run twice gave identical predictions (largest difference $0.00), the same test MAE ($2.28) and the same number of epochs (19).
 - Honest: seed 42 run twice gave identical predictions (largest difference $0.00), the same test MAE ($2.65) and the same number of epochs (18).
 - TensorFlow 2.21.0 on CPU, Python 3.12.10, with the seed from the config and TensorFlow's deterministic mode switched on. Repeatability was checked on this laptop only.
+- **"Run twice" here means twice in a row inside one command; it does not mean every run is identical.** Later runs of the same seed on this laptop, each started on its own, did not all give the same numbers: they differed far below a cent. The runs and the size of the differences are listed in `PROJECT_CONTEXT.md` ("A limit found in Phase E"); the cause is not known (PHI-182).
 
 ## 8. Limits
 

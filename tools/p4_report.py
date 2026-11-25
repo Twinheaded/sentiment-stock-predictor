@@ -305,6 +305,12 @@ def render(as_found, honest, largest_target_gap, p3):
              f"{honest['run_log']['python']}, with the seed from the config and "
              "TensorFlow's deterministic mode switched on. Repeatability was checked "
              "on this laptop only.")
+    w.append("- **\"Run twice\" here means twice in a row inside one command; it "
+             "does not mean every run is identical.** Later runs of the same seed on "
+             "this laptop, each started on its own, did not all give the same "
+             "numbers: they differed far below a cent. The runs and the size of "
+             "the differences are listed in `PROJECT_CONTEXT.md` (\"A limit found "
+             "in Phase E\"); the cause is not known (PHI-182).")
     w.append("")
 
     w.append("## 8. Limits")

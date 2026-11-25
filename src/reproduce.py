@@ -15,7 +15,9 @@ The comparison has three parts:
   identical. The errors in dollars must be within the tolerance the
   reference log states (``regression.reproduce_tolerance_dollars`` in
   ``configs/config.yaml`` when the reference was written). A neural network
-  trained on another machine can differ in its last digits, so the result
+  trained on another machine, or in another run on the same machine, can
+  differ in its last digits (see "A limit found in Phase E" in
+  ``PROJECT_CONTEXT.md``), so the result
   says which it was: "identical" or "within tolerance".
 
 The functions here read and compare dictionaries. They run nothing and write

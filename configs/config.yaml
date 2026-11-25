@@ -180,11 +180,13 @@ regression:
   # --- The one command (P4, PHI-174) ---
   # `python main.py reproduce` compares the forecaster's test errors with
   # the committed reference log. Classification must be identical. A
-  # network trained on another machine can differ in its last digits, so
-  # its errors in dollars may differ by up to this much and still match.
-  # One cent: the reports give dollars to the cent. Not calibrated across
-  # machines; on the machine that wrote the reference the numbers are
-  # identical. The value in force is the one stored in the reference log.
+  # network trained on another machine, or in another run on the same one,
+  # can differ in its last digits, so its errors in dollars may differ by
+  # up to this much and still match. One cent: the reports give dollars to
+  # the cent. Not calibrated across machines. On the machine that wrote
+  # the reference, separate runs differed by less than a millionth of a
+  # dollar (PROJECT_CONTEXT.md, "A limit found in Phase E").
+  # The value in force is the one stored in the reference log.
   reproduce_tolerance_dollars: 0.01
 
   # --- SARIMA ensemble (fitted on DL residuals) ---

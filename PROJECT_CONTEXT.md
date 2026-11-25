@@ -40,7 +40,8 @@ The honest numbers are in `docs/analysis/p3-regression-honest.json` (§5).
 result for the forecaster: **it does not beat the naive forecast** (honest test MAE $2.73
 mean over five seeds against $1.80), and the leaks had made its error look $0.37 smaller
 (`docs/analysis/p3-regression-leakage.md`). §1 to §3, §5 to §8 and §10 to §11 are updated
-where P3 changed them. The harness baseline is now `.baseline/phi173`.
+where P3 changed them. The harness baseline was then `.baseline/phi173` (since P4:
+`.baseline/phi174`).
 
 **Updated 24 Nov 2026 by P4 Phase A (PHI-174, the data in the repo):** the FNSPID price
 files for KO, NVDA and IBM are committed, byte for byte, with the dataset's credit and
@@ -86,6 +87,27 @@ it starts (`tests/conftest.py`, `tests/netguard/`; NEW-09). `requirements.txt` l
 `vaderSentiment`, `textblob`, `nltk`, `yfinance` and the eleven packages only they
 needed.
 
+**Updated 25 Nov 2026 by P4 Phase E (PHI-174, the demonstration):** the branch at
+`f9b9f3d` was cloned into a new folder on D:, a new `.venv` was built from
+`requirements.txt`, and `python main.py reproduce` was run there. The fresh
+environment's `pip freeze` equals `requirements.txt` (86 lines). The price files'
+hashes match. Result: input files identical, classification identical (48 values),
+forecaster **within tolerance** (largest difference $0.0000006 against a tolerance of
+$0.01), `RESULT: MATCH`, and `git status` clean afterwards. `pytest` in the clone: 233
+passed, none skipped, network blocked. The harness baseline is now `.baseline/phi174`.
+
+**A limit found in Phase E: the forecaster repeats to about a millionth of a dollar,
+not bit for bit.** Every forecaster run on this laptop up to 20:04 on 25 Nov gave seed
+42 a test MAE of 2.64683646540393 (the value in the reference log and in
+`p4-regression-honest.json`). Every run from 20:05 on gave 2.64683637184303, in the
+working folder and in the clone, with the working `.venv` and with the new one (nine
+runs, all the same). Sample counts, epochs and the naive forecast are identical; only
+the trained network's errors moved, by at most $0.0000006. The cause is not known: same
+code, same data, same package versions, on mains power, no power events logged.
+Classification is unaffected. The reports give dollars to the cent, so no reported
+figure changes. Earlier statements that seed 42 "run twice is identical" are true of
+the two runs each record made back to back.
+
 Everything here was observed on this laptop on 8 Nov 2026 unless marked *estimate* or
 dated otherwise. File references are `path:line` at `2b3f24d` unless a line says P2;
 P2 moved lines in `main.py` and rewrote `src/features/engineering.py` and
@@ -116,9 +138,11 @@ It holds two independent pipelines behind one CLI:
 4. The README reports real, reproducible results.
 5. Every claim the CV and portfolio site make about the project is true.
 
-Status against that definition (12 Nov 2026): **#3 now holds for classification** (598
-test days, reported in `docs/analysis/p2-results.md`). The other four don't yet
-(see §5, §7 and §11).
+Status against that definition (25 Nov 2026): **#1 was demonstrated on this laptop**
+(P4: a clean clone, a new environment, `python main.py reproduce`, `RESULT: MATCH`).
+**#2 holds since P3** (`docs/analysis/p3-regression-leakage.md`). **#3 holds for
+classification** (598 test days, `docs/analysis/p2-results.md`). #4 and #5 don't yet:
+the README is rewritten in P5 (see §5, §7 and §11).
 
 ---
 

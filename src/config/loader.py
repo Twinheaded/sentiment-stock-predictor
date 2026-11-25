@@ -25,7 +25,6 @@ from src.config.paths import (
     DAILY_SCORES_DIR,
     FNSPID_NEWS_DIR,
     FNSPID_PRICES_DIR,
-    NEWS_CACHE_DIR,
     REPO_ROOT,
 )
 
@@ -90,7 +89,6 @@ def load_config(namespace, config_file=None, overrides=None):
     # 3. derive paths FROM THE MERGED VALUES (never from raw YAML)
     if namespace == "classification":
         ticker = merged["TICKER"]
-        start, end = merged["START_DATE"], merged["END_DATE"]
         # Inputs: the FNSPID slice (gitignored).
         merged["NEWS_FILE"] = os.path.join(FNSPID_NEWS_DIR, f"{ticker}.csv")
         merged["PRICE_FILE"] = os.path.join(FNSPID_PRICES_DIR, f"{ticker}.csv")
@@ -99,11 +97,6 @@ def load_config(namespace, config_file=None, overrides=None):
             ARTICLE_SCORES_DIR, f"{ticker}.csv")
         merged["DAILY_SENTIMENT_FILE"] = os.path.join(
             DAILY_SCORES_DIR, f"daily_sentiment_{ticker}.csv")
-        # Legacy: only the `collect-news` verb (Alpha Vantage) writes here.
-        # Nothing in the pipeline reads it since P2.
-        merged["NEWS_CACHE_DIR"] = NEWS_CACHE_DIR
-        merged["RAW_NEWS_FILE"] = os.path.join(
-            NEWS_CACHE_DIR, f"raw_news_{ticker}_{start}_{end}.csv")
 
     if namespace == "regression":
         # Since P4 the forecaster reads the committed FNSPID price file, the

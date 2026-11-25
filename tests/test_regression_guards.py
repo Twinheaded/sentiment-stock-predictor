@@ -1,39 +1,15 @@
-"""Regression guards for M0 (credential loading) and M1 (console encoding).
+"""Regression guard for M1 (console encoding).
 
-These lock in the security and environment fixes so a later restructure cannot
-silently undo them. They are deliberately narrow -- one behaviour each.
+It locks in the environment fix so a later restructure cannot silently undo
+it. M0's two guards for reading an API key from the environment left in P5
+(PHI-175) together with the key: the project now needs no credentials.
 """
 import os
 import subprocess
 import sys
 from pathlib import Path
 
-import pytest
-
 _ROOT = Path(__file__).resolve().parents[1]
-
-# A throwaway placeholder value -- never a real credential.
-_DUMMY_KEY = "DUMMY_TEST_KEY_DO_NOT_USE"
-
-
-# --- M0: credential loading -------------------------------------------------
-
-def test_credential_present_is_resolved(monkeypatch):
-    """A key present in the environment is returned by check_api_keys()."""
-    import main
-
-    monkeypatch.setenv("ALPHA_VANTAGE_API_KEY", _DUMMY_KEY)
-    assert main.check_api_keys() == _DUMMY_KEY
-
-
-def test_credential_missing_raises_named_error(monkeypatch):
-    """A missing key exits with a named error (SystemExit), not a traceback."""
-    import main
-
-    monkeypatch.delenv("ALPHA_VANTAGE_API_KEY", raising=False)
-    with pytest.raises(SystemExit):
-        main.check_api_keys()
-
 
 # --- M1: console encoding ---------------------------------------------------
 

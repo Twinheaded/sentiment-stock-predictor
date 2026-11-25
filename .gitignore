@@ -27,17 +27,11 @@ __pycache__/
 /data/raw/data_cache/
 /data/raw/stock_data_cache/
 
-# Sentiment cache is split. The derived daily scores are the only artifact the
-# pipeline reads AND the only one that cannot be regenerated (the Alpha Vantage
-# key is revoked, and its free tier serves only recent articles), so they are
-# committed. The raw article dumps are ~1.28 MB of third-party publisher
-# headlines, summaries and URLs across 37 outlets -- never committed.
-#
-# NOTE the trailing `/*`: this is the CONTENTS form, not the directory form.
-# With `/data/raw/sentiment_cache/` git would exclude the directory itself and
-# never descend into it, so the `!` negation below would never be evaluated.
-/data/raw/sentiment_cache/*
-!/data/raw/sentiment_cache/daily_sentiment_*.csv
+# The 2023-2024 news cache from the vendor API the project used before FNSPID.
+# Nothing reads it and nothing in it is committed since P5 (PHI-175). The
+# folder may still exist on the original laptop, holding third-party publisher
+# headlines, summaries and URLs, so it stays ignored whole.
+/data/raw/sentiment_cache/
 
 # FNSPID slice (PHI-171): third-party article text and prices under
 # CC BY-NC 4.0, plus the downloaded source files. data/README.md says how

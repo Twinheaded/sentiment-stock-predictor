@@ -5,6 +5,7 @@ Alpha Vantage vendor score are dropped and FinBERT scores alone.
 
 Computed from the committed `daily_sentiment_*.csv` files, which carry both 
 representations side by side. No model run, no API key, no pipeline execution.
+**Historical record (P5, PHI-175, 26 Nov 2026):** those four files, `tools/analyse_sentiment_change.py` and `src/sentiment/collector.py` have since been deleted; commit `2793ac7` is the last one where this document could be rebuilt, and nothing else here was changed.
 
 
 ## What the ensemble actually was

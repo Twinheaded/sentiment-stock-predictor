@@ -50,8 +50,6 @@ EXPECTED_TYPES = {
         "PRICE_FILE": str,
         "ARTICLE_SCORES_FILE": str,
         "DAILY_SENTIMENT_FILE": str,
-        "NEWS_CACHE_DIR": _PATH,
-        "RAW_NEWS_FILE": str,
     },
     "regression": {
         "TICKER": str,

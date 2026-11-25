@@ -14,9 +14,7 @@ DATA_RAW = REPO_ROOT / "data" / "raw"
 DATA_INTERIM = REPO_ROOT / "data" / "interim"
 DATA_PROCESSED = REPO_ROOT / "data" / "processed"
 
-# Immutable raw caches (see data/raw/).
-STOCK_CACHE_DIR = DATA_RAW / "stock_data_cache"
-NEWS_CACHE_DIR = DATA_RAW / "sentiment_cache"
+# The 2025 yfinance cache. Nothing reads it since P4; P3's records name it.
 SEQUENCE_CACHE_DIR = DATA_RAW / "data_cache"
 
 # FNSPID slice (P1, PHI-171): gitignored, rebuilt by tools/fnspid_slice.py.

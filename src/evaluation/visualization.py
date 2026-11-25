@@ -18,6 +18,19 @@ def next_weekdays(last_day, count):
     return list(pd.bdate_range(start=start, periods=count))
 
 
+def forecast_line(df, future_dates, forecast_dollars):
+    """The points of a forecast line: the last day of data at that day's
+    close, then each forecast day at its forecast.
+
+    The forecast is made from the last ``N_STEPS`` days of data, so the line
+    has to start where the data ends. It used to start at the last test
+    sample's first target day, a week earlier, and overlapped the backtest.
+    """
+    dates = [pd.Timestamp(df.index[-1])] + list(future_dates)
+    values = np.concatenate(([float(df['Close'].iloc[-1])], forecast_dollars))
+    return dates, values
+
+
 def _save_and_show(save_path):
     """Save the current figure (when a path is given), show it, close it."""
     if save_path is not None:
@@ -91,10 +104,10 @@ def plot_backtest_and_forecast(model, data, config, title_suffix="", save_path=N
     plt.plot(backtest_dates, y_test_real[:, 0], label='Actual Price (Test Set)')
     plt.plot(backtest_dates, predictions_test_real[:, 0], linestyle='--', label='Predicted Price (Test Set)')
 
-    # Plot future forecast
-    # Combine the last actual price with the forecast for a continuous line
-    plot_forecast_dates = [backtest_dates[-1]] + future_dates
-    plot_forecast_values = np.concatenate(([y_test_real[-1, 0]], future_prediction_real)) # Use last actual from test set
+    # Plot future forecast. The line starts on the last day of data, at that
+    # day's close, and runs through the forecast days.
+    plot_forecast_dates, plot_forecast_values = forecast_line(
+        data['df'], future_dates, future_prediction_real)
     plt.plot(plot_forecast_dates, plot_forecast_values, 'r-o', label=f'Forecasted Price (Next {config.LOOKUP_STEP} Days)')
 
     plt.legend()
@@ -177,25 +190,21 @@ def plot_backtest_and_forecast_ensemble(dl_model, sarima_results, data, config,
         plot_start_date = backtest_dates[0] - timedelta(days=100)
         historical_context = data['df']['Close'][plot_start_date:backtest_dates[0]]
         plt.plot(historical_context.index, historical_context.values, label='Historical Price (Context)')
-        last_actual_for_forecast_continuity = data['df']['Close'][backtest_dates[-1]] # Get last actual from source df
     except: # Fallback if dates aren't aligned
         historical_context = data['df']['Close'].iloc[-100:-len(y_test_real)] # Show 100 days before test set start approx
         plt.plot(np.arange(-100, 0), historical_context.values, label='Historical Price (Context - Approx)')
-        last_actual_for_forecast_continuity = data['df']['Close'].iloc[-1] # Use very last actual price
 
 
     # Plot backtest actual vs predicted (DL only)
     plt.plot(backtest_dates, y_test_real[:, 0], label='Actual Price (Test Set)')
     plt.plot(backtest_dates, predictions_test_real_dl[:, 0], linestyle='--', label='DL Predicted (Test Set)')
 
-    # Plot future forecasts
-    # Combine the last actual price with the forecasts for continuous lines
-    
-    # Use our new check to decide what the last point is
-    last_backtest_point = backtest_dates[-1] if is_date_axis else len(backtest_dates) - 1
-    plot_forecast_dates = [last_backtest_point] + future_dates
-    plot_ensemble_values = np.concatenate(([last_actual_for_forecast_continuity], ensemble_forecast))
-    plot_dl_only_values = np.concatenate(([last_actual_for_forecast_continuity], future_dl_forecast_real))
+    # Plot future forecasts. Both lines start on the last day of data, at
+    # that day's close, and run through the forecast days.
+    plot_forecast_dates, plot_ensemble_values = forecast_line(
+        data['df'], future_dates, ensemble_forecast)
+    _, plot_dl_only_values = forecast_line(
+        data['df'], future_dates, future_dl_forecast_real)
 
     plt.plot(plot_forecast_dates, plot_ensemble_values, 'r-o', label=f'Ensemble Forecast (Next {config.LOOKUP_STEP} Days)')
     plt.plot(plot_forecast_dates, plot_dl_only_values, 'g--x', label=f'DL Only Forecast (Next {config.LOOKUP_STEP} Days)')

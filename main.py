@@ -23,9 +23,6 @@ Usage:
 
     - Another ticker from the slice (it needs a company_keywords entry):
       python main.py analyze-sentiment --ticker NVDA
-
-    - `collect-news` is the old Alpha Vantage collector. Nothing in the
-      pipeline reads its output any more.
 """
 
 import argparse
@@ -47,16 +44,11 @@ for _stream in (sys.stdout, sys.stderr):
 # --- Import Project Modules ---
 from src.config.loader import load_config
 from src.config.paths import REPO_ROOT
-from src.sentiment.collector import SentimentDataCollector
 from src.evaluation.comparison import compare_models, format_comparison
 from src.models.experiment import prepare_data, run_experiment
 from src.run_log import RunLog
 
-from dotenv import load_dotenv
-
-# Load credentials from a local .env file if present (see .env.example).
-# No-op when .env is absent, so offline steps need no credentials at all.
-load_dotenv()
+# The project needs no credentials: every verb reads local files only.
 
 config = load_config("classification")
 
@@ -79,26 +71,6 @@ def print_header(title):
     print("=" * 70)
 
 
-def check_api_keys():
-    """Loads the Alpha Vantage API key from the environment.
-
-    Reads ALPHA_VANTAGE_API_KEY from the environment (a local .env file is
-    loaded automatically at startup; see .env.example). Exits with a clear,
-    named message if the key is missing, rather than raising a traceback.
-    """
-    print("Checking for API keys...")
-    api_key = os.environ.get("ALPHA_VANTAGE_API_KEY", "").strip()
-    if not api_key:
-        print("✗ Error: ALPHA_VANTAGE_API_KEY is not set.")
-        print(
-            "Set it in your environment, or copy .env.example to .env "
-            "and add your Alpha Vantage API key."
-        )
-        sys.exit(1)
-    print("✓ API key loaded.")
-    return api_key
-
-
 def check_file_exists(filepath, instruction):
     """Checks if a required file exists before proceeding."""
     if not os.path.exists(filepath):
@@ -109,38 +81,11 @@ def check_file_exists(filepath, instruction):
     return True
 
 
-# --- Pipeline Step 1: Data Collection ---
-
-def step_1_collect_news(api_key):
-    """
-    (PDF: Data Collection & Preprocessing)
-    Collects raw news articles from Alpha Vantage.
-
-    Legacy since P2 (PHI-172): the pipeline now reads the FNSPID slice, and
-    nothing reads the file this step writes.
-    """
-    print_header("Step 1: Data Collection")
-    os.makedirs(config.NEWS_CACHE_DIR, exist_ok=True)
-    collector = SentimentDataCollector(ticker=config.TICKER)
-
-    print(
-        f"Collecting news for {config.TICKER} from {config.START_DATE} to {config.END_DATE}..."
-    )
-    news_df = collector.collect_alpha_vantage_news(
-        api_key=api_key,
-        start_date=config.START_DATE,
-        end_date=config.END_DATE,
-    )
-
-    if news_df.empty:
-        print("✗ No news articles collected. Check API key or date range.")
-        sys.exit(1)
-
-    news_df.to_csv(config.RAW_NEWS_FILE, index=False)
-    print(f"✓ Saved {len(news_df)} articles to {config.RAW_NEWS_FILE}")
-
-
 # --- Pipeline Step 2: Sentiment Analysis ---
+#
+# There is no step 1 any more. It downloaded news from a vendor's API. The
+# news now comes from the FNSPID slice (data/README.md), and that step was
+# removed in P5 (PHI-175).
 
 # Counts and timings from the scoring step, one entry per ticker. Numbers only.
 SCORING_STATS_FILE = REPO_ROOT / "docs" / "analysis" / "p2-scoring-stats.json"
@@ -611,18 +556,43 @@ def run_reproduce(write_reference=False):
 
 # --- Main Execution ---
 
+# Shown under `python main.py --help`: what each verb does and what it needs.
+VERB_HELP = """\
+verbs:
+  reproduce           The one command. Runs train-models and regression-predict
+                      from the committed data and compares their numbers with
+                      docs/analysis/reproduce-reference.json. Works in a clone.
+  train-models        Baseline against enhanced classifier, from the committed
+                      price file and daily score file. Works in a clone.
+  analyze-sentiment   Score the ticker's news titles with FinBERT and write the
+                      daily score file. Needs data/raw/fnspid/news/<TICKER>.csv
+                      and the FinBERT model in the local Hugging Face cache.
+                      Neither is in a clone.
+  run-all             analyze-sentiment, then train-models. It needs what
+                      analyze-sentiment needs: the news slice under
+                      data/raw/fnspid/news/ and the cached FinBERT model, which
+                      are not in a clone (data/README.md says how to rebuild
+                      the slice). In a clone, use reproduce or train-models.
+  regression-predict  Train the forecaster, score it on the test set, save the
+                      backtest and forecast plot. Works in a clone.
+  regression-test     The forecaster's experiment list. Works in a clone.
+  regression-ensemble The forecaster plus SARIMA on its residuals. Works in a
+                      clone.
+"""
+
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(
         description=(
             "Stock prediction pipelines: sentiment-based classification "
             "and sequence-based regression forecasting."
-        )
+        ),
+        epilog=VERB_HELP,
+        formatter_class=argparse.RawDescriptionHelpFormatter,
     )
     parser.add_argument(
         "action",
         choices=[
             # classification pipeline
-            "collect-news",
             "analyze-sentiment",
             "train-models",
             "run-all",
@@ -675,18 +645,14 @@ if __name__ == "__main__":
     if args.ticker:
         config = load_config("classification", overrides={"ticker": args.ticker})
 
-    if args.action == "collect-news":
-        api_key = check_api_keys()
-        step_1_collect_news(api_key)
-
-    elif args.action == "analyze-sentiment":
+    if args.action == "analyze-sentiment":
         step_2_analyze_sentiment(check=args.check)
 
     elif args.action == "train-models":
         step_3_train_models()
 
     elif args.action == "run-all":
-        # No collect-news here since P2: the inputs are the FNSPID slice.
+        # Two steps. Their inputs are the FNSPID slice (see VERB_HELP).
         print_header("Running Full Pipeline")
         step_2_analyze_sentiment()
         step_3_train_models()

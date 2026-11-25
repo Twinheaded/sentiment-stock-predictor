@@ -72,11 +72,16 @@ def _git(*args):
 
 
 def _code_files():
-    """Every tracked Python and YAML file that is still on disk."""
+    """Every tracked Python and YAML file that is still on disk.
+
+    The two P5 test files are left out: they name the removed things only
+    to check that they are absent.
+    """
     names = _git("ls-files", "*.py", "*.yaml", "*.yml").splitlines()
     paths = [REPO_ROOT / name for name in names]
     return [path for path in paths
-            if path.exists() and path.resolve() != THIS_FILE]
+            if path.exists() and path.resolve() != THIS_FILE
+            and not path.name.startswith("test_p5_")]
 
 
 def _main(*args):

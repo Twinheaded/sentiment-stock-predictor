@@ -1,699 +1,159 @@
-# Comprehensive Codebase Analysis: Sentiment-Based Stock Prediction System
+# Sentiment Stock Predictor
 
-> **Status, 12 Nov 2026 (P2, PHI-172).** This README predates the rebuild and is
-> rewritten in P5. Since P2 the classification pipeline works differently from
-> what the sections below describe:
->
-> - Sentiment is scored by **FinBERT only**. VADER, TextBlob, the vendor score,
->   the "ensemble" average and `sentiment_agreement` are gone.
-> - The data is the **FNSPID** slice (Coca-Cola, `KO`, 2010-01-04 to 2023-12-28),
->   not Alpha Vantage news and yfinance prices for IBM. See `data/README.md`.
-> - The measured result is in `docs/analysis/p2-results.md`. The result figures
->   further down this file are not from this code.
-> - Since P4 (PHI-174, 25 Nov 2026) **nothing downloads prices**. The forecaster
->   reads the committed FNSPID file `data/raw/fnspid/prices/IBM.csv`, not
->   yfinance, and its measured result is in `docs/analysis/p4-regression.md`.
->   `python main.py reproduce` runs both pipelines from the committed data and
->   compares the numbers with `docs/analysis/reproduce-reference.json`.
->
-> `PROJECT_CONTEXT.md` describes the project as it is today.
+A 2025 university coursework project, audited in July 2026 and rebuilt from August to November 2026. It asks two questions of daily stock data. Does the sentiment of news headlines help predict whether a stock closes above its open? Can a neural network forecast the next five closing prices? The 2025 version's reported results did not survive the audit. The rebuild measured both again, on enough data, without leakage, and against rules fixed before any result was seen.
 
-## Executive Summary
+## The finding
 
-This is a sophisticated multi-layered stock prediction system that combines **sentiment analysis** of financial news with **technical indicators** and **machine learning models** to predict stock price movements. The system has two major components:
+**Sentiment has no measurable effect on the direction prediction, and the price forecaster does not beat the naive forecast.**
 
-1. **Regression-based price forecasting** (predicts actual future prices)
-2. **Classification-based movement prediction** (predicts up/down direction using sentiment)
+- **Direction.** A random forest given price features is compared with the same model given those features plus sentiment scores of news headlines. The scores come from FinBERT, a language model trained on financial text. The rule, fixed before any result existed: "sentiment helps" is claimed only if the interval for the accuracy difference (the range the true difference plausibly lies in) excludes zero, and the model with sentiment beats always guessing the more common direction. The interval includes zero.
+- **Price forecast.** A GRU network (a kind of neural network for sequences) reads sixty days of prices and indicators and forecasts the next five closes. The naive forecast says each of those days will equal the last known close. The rule, fixed before any result existed: "beats the naive forecast" is claimed only if the network's test error is lower than the naive forecast's on all five seeds. A seed fixes a run's random choices, so five seeds are five trainings. It is lower on none.
 
----
+## Results
 
-## 1. COMPLETE MODULE BREAKDOWN
+<!-- results:summary:begin (written by tools/readme_results.py from docs/analysis/p2-results-data.json, docs/analysis/p4-regression-honest.json; don't edit by hand) -->
+- **Direction (KO, 598 test days).** Without sentiment the model was right on 48.8% of days, with sentiment on 50.8%. Always guessing "down" scores 50.7%. The difference is +2.0 points, with a 95% interval of -1.8 to +6.0. **Verdict: no measurable effect.**
+- **Price forecast (IBM, 185 test samples, 5 seeds).** The forecaster's mean error is $2.66 a share. The naive forecast's is $1.96. The forecaster's error is below the naive forecast's on 0 of 5 seeds. **Verdict: does not beat the naive forecast.**
 
-### 1.1 Configuration Files
+<sub>Source: `docs/analysis/p2-results-data.json` and `docs/analysis/p4-regression-honest.json`, written into this file by `tools/readme_results.py`.</sub> <!-- results:summary:end -->
 
-#### `sentiment_config.py`
+### Direction: five runs
 
-**Purpose**: Central configuration for the sentiment-based classification pipeline
+<!-- results:classification:begin (written by tools/readme_results.py from docs/analysis/p2-results-data.json; don't edit by hand) -->
+| Run | Test days | Majority guess | Without sentiment | With sentiment | Difference (95% interval) | Verdict |
+|---|---|---|---|---|---|---|
+| **Headline:** KO, strict target, all tagged titles | 598 | 50.7% | 48.8% | 50.8% | +2.0 (-1.8 to +6.0) | no measurable effect |
+| **Comparison:** the loose target | 598 | 53.0% | 48.5% | 48.0% | -0.5 (-4.3 to +3.5) | no measurable effect |
+| **Comparison:** company-naming titles only | 399 | 51.1% | 48.6% | 51.6% | +3.0 (-2.0 to +7.8) | no measurable effect |
+| **Comparison:** NVDA with the headline settings | 347 | 54.5% | 47.3% | 50.7% | +3.5 (-2.3 to +9.2) | no measurable effect |
+| **Exploratory only:** the dollar-level price features removed | 598 | 50.7% | 50.8% | 51.5% | +0.7 (-3.5 to +5.0) | no measurable effect (exploratory, not a result) |
 
-**Key Settings**:
+The three accuracy columns are the share of test days called correctly. The difference is in percentage points, with sentiment minus without. The interval comes from 10,000 paired resamples of the test days.
 
-- Stock ticker: IBM
-- Date range: 2020-01-01 to 2023-12-31
-- File paths for caching stock/news data
-- FinBERT toggle (advanced sentiment model)
-- Prediction horizon: 1 day ahead
-- Model selection: Random Forest with hyperparameters
+<sub>Source: `docs/analysis/p2-results-data.json`, written into this file by `tools/readme_results.py`. Full report: [`docs/analysis/p2-results.md`](docs/analysis/p2-results.md).</sub> <!-- results:classification:end -->
 
-**Workflow**: Referenced by `main.py` to ensure consistent settings across the pipeline.
+The headline run was declared before any result existed. Each comparison changes one thing and is context for the headline. The exploratory run was added after the headline was seen, so it can't change the verdict.
 
----
+### Price forecast: five seeds, with and without the leaks
 
-#### `regression_model_predict_stock_price/config.py`
+<!-- results:forecaster:begin (written by tools/readme_results.py from docs/analysis/p4-regression-as-found.json, docs/analysis/p4-regression-honest.json; don't edit by hand) -->
+| Seed | With the leaks (as found) | Without the leaks (honest) | Naive forecast |
+|---|---|---|---|
+| 42 | $2.28 | $2.65 | $1.96 |
+| 43 | $2.29 | $2.63 | $1.96 |
+| 44 | $2.43 | $2.49 | $1.96 |
+| 45 | $2.46 | $3.03 | $1.96 |
+| 46 | $2.30 | $2.48 | $1.96 |
+| **Mean** | **$2.35** | **$2.66** | **$1.96** |
 
-**Purpose**: Configuration for the regression-based LSTM/GRU prediction system
+Mean absolute error in dollars a share on the test set, over all 5 forecast days. The naive forecast has no seed, so it is one number. Samples (IBM): without the leaks, 660 train, 69 validation and 185 test, with 8 given up at the boundaries. With the leaks, 737 train, 0 validation and the same 185 test.
 
-**Key Settings**:
+<sub>Source: `docs/analysis/p4-regression-as-found.json` and `docs/analysis/p4-regression-honest.json`, written into this file by `tools/readme_results.py`. Full report: [`docs/analysis/p4-regression.md`](docs/analysis/p4-regression.md).</sub> <!-- results:forecaster:end -->
 
-- Sequence length (N_STEPS=60 days)
-- Prediction horizon (LOOKUP_STEP=5 days)
-- Feature columns: OHLCV + technical indicators
-- Model architecture: 2-layer GRU with 128 units
-- Training: 50 epochs, batch size 32, early stopping
-- SARIMA parameters for ensemble modeling
+## Reproduce it with one command
 
-**Workflow**: Used by `regression_main.py` to configure deep learning models.
-
----
-
-### 1.2 Data Collection & Processing
-
-#### `sentiment_data_collector.py`
-
-**Purpose**: Fetch and preprocess financial news data from multiple APIs
-
-**Key Capabilities**:
-
-1. **Alpha Vantage News API**: Fetches news with built-in sentiment scores
-2. **Finnhub API**: Collects company-specific news
-3. **NewsAPI**: General news with keyword filtering
-
-**Core Methods**:
-
-- `collect_alpha_vantage_news()`: Downloads news articles with relevance scores
-- `aggregate_daily_sentiment()`: Groups articles by date, calculates mean/std/min/max sentiment, news volume
-- `merge_with_stock_data()`: Aligns sentiment data with trading days, forward-fills missing values
-
-**Workflow**:
-
-```
-API Request → Cache Check → Download → Parse JSON →
-Extract sentiment scores → Filter by date → Save to CSV cache
-```
-
-**Output**: DataFrames with columns like `date`, `title`, `summary`, `sentiment_score`, `sentiment_label`
-
----
-
-#### `sentiment_analyzer.py`
-
-**Purpose**: Multi-tool sentiment analysis beyond API scores
-
-**Tools Implemented**:
-
-1. **VADER**: Rule-based, good for social media/informal text
-2. **TextBlob**: Simple polarity/subjectivity scorer
-3. **FinBERT**: Domain-specific transformer model (optional, slow but accurate)
-
-**Core Methods**:
-
-- `analyze_text()`: Runs multiple sentiment tools on a text string
-- `analyze_dataframe()`: Batch processes news articles
-- `aggregate_multi_tool_sentiment()`: Creates ensemble sentiment score (average of all tools)
-- `compare_tools()`: Correlation matrix and agreement analysis
-
-**Workflow**:
-
-```
-News Text → VADER (compound score) → TextBlob (polarity) →
-FinBERT (positive/negative/neutral probs) → Ensemble average → Daily aggregation
-```
-
-**Output**: Enriched DataFrame with `vader_compound`, `textblob_polarity`, `finbert_score`, `ensemble_sentiment`
-
----
-
-#### `feature_engineering.py`
-
-**Purpose**: Creates comprehensive feature sets for classification models
-
-**Key Methods**:
-
-1. `fetch_stock_data()`: Downloads from yfinance, handles MultiIndex columns, caches locally
-2. `load_and_merge_data()`: Joins stock prices with sentiment scores by date
-3. `create_binary_target()`: Creates 0/1 labels for price up/down prediction
-4. `add_technical_indicators()`: SMA, EMA, RSI, volatility, momentum, price ratios
-5. `add_lagged_features()`: Creates lag-1, lag-2, lag-3 versions of key features
-6. `add_sentiment_interaction_features()`:
-   - `sentiment_volatility`: sentiment × price volatility
-   - `sentiment_volume`: sentiment × log(volume)
-   - `sentiment_agreement`: 1 / (sentiment_std + 0.01)
-7. `scale_features()`: RobustScaler (handles outliers better than StandardScaler)
-
-**Workflow**:
-
-```
-Raw Data → Binary Target Creation → Technical Indicators →
-Sentiment Interactions → Lagged Features → Feature Selection →
-Train/Val/Test Split (chronological) → Scaling
-```
-
-**Output**: Dictionary with `X_train`, `y_train`, `X_val`, `y_val`, `X_test`, `y_test`, `feature_names`, `scaler`
-
----
-
-#### `regression_model_predict_stock_price/data_processor.py`
-
-**Purpose**: Prepares sequential data for LSTM/GRU models
-
-**Key Logic**:
-
-- Downloads stock data from yfinance
-- Calculates technical indicators (SMA, EMA, RSI)
-- Creates sliding window sequences (60-day input → 5-day output)
-- Scales features with MinMaxScaler
-- Handles date alignment for backtest plots
-
-**Workflow**:
-
-```
-Download Stock → Add Indicators → Forward-fill NaNs →
-Scale Features → Create Sequences (X: 60 days, y: 5 days) →
-Train/Test Split (by date) → Store test_dates for plotting
-```
-
-**Output**: Dictionary with `X_train`, `y_train`, `X_test`, `y_test`, `scalers`, `df`, `test_dates`
-
----
-
-### 1.3 Modeling Modules
-
-#### `classification_models.py`
-
-**Purpose**: Binary classification for price movement (up/down)
-
-**Models Supported**:
-
-1. **Logistic Regression**: Fast baseline
-2. **Random Forest**: Ensemble of decision trees
-3. **XGBoost**: Gradient boosting (handles imbalance with `scale_pos_weight`)
-
-**Key Features**:
-
-- Automatic class imbalance handling (`class_weight='balanced'`)
-- Feature importance extraction
-- Comprehensive evaluation metrics (accuracy, precision, recall, F1, AUC, confusion matrix)
-
-**StockClassifier Methods**:
-
-- `create_model()`: Initializes sklearn/xgboost model with specified hyperparameters
-- `train()`: Fits model, handles XGBoost early stopping
-- `evaluate()`: Prints confusion matrix, calculates specificity, NPV
-- `get_feature_importance()`: Ranks top features
-
-**Workflow**:
-
-```
-Initialize Model → Configure (handle imbalance) →
-Train on X_train/y_train → Predict on X_test →
-Evaluate (confusion matrix, AUC, etc.) → Feature importance
-```
-
----
-
-#### `regression_model_predict_stock_price/model_builder.py`
-
-**Purpose**: Dynamically creates deep learning models for regression
-
-**Supported Architectures**:
-
-- LSTM (Long Short-Term Memory)
-- GRU (Gated Recurrent Unit)
-- SimpleRNN
-
-**`create_dl_model()` Function**:
-
-- Builds n-layer recurrent networks
-- Adds dropout for regularization
-- Configurable learning rate with Adam optimizer
-- Outputs multi-step predictions (LOOKUP_STEP units)
-
-**Workflow**:
-
-```
-Specify (n_layers, layer_size, layer_type) →
-Build Sequential Model → Add Recurrent Layers →
-Add Dropout → Dense Output Layer → Compile with MSE loss
-```
-
----
-
-#### `regression_model_predict_stock_price/ensemble.py`
-
-**Purpose**: Combines deep learning with SARIMA for hybrid forecasting
-
-**Ensemble Logic**:
-
-1. Train DL model (LSTM/GRU) on sequences
-2. Calculate residuals (actual - predicted) on training set
-3. Train SARIMA model on residuals to capture patterns DL missed
-4. Forecast: DL prediction + SARIMA residual forecast
-
-**Workflow**:
-
-```
-Train DL Model → Calculate Train Residuals →
-Train SARIMA on Residuals → Forecast (DL + SARIMA) →
-Compare DL-only vs. Ensemble
-```
-
-**Output**: Plot showing backtest + future forecast with both approaches
-
----
-
-### 1.4 Main Execution Scripts
-
-#### `main.py`
-
-**Purpose**: Orchestrates the **entire sentiment-based classification pipeline**
-
-**Pipeline Steps** (updated for P2, 12 Nov 2026):
-
-**Legacy step: Data Collection** (`step_1_collect_news`)
-
-- The old Alpha Vantage collector. Nothing in the pipeline reads its output
-  any more, and `run-all` no longer calls it.
-
-**Step 2: Sentiment Analysis** (`step_2_analyze_sentiment`)
-
-- Loads the ticker's FNSPID news titles from `data/raw/fnspid/news/`
-- Scores each title with FinBERT, offline from the local cache
-- Aggregates to one row per trading day
-- Saves to `data/processed/daily_sentiment_<TICKER>.csv`
-
-**Step 3: Modeling & Evaluation** (`step_3_train_models`)
-
-- Merges FNSPID prices with the daily sentiment scores
-- Engineers features (technical + sentiment + interactions)
-- **Trains Baseline Model**: Removes all sentiment features, predicts with only technical indicators
-- **Trains Enhanced Model**: Uses full feature set (technical + sentiment)
-- **Compares Performance**: Calculates ΔF1 and ΔAUC to measure sentiment's added value
-- Prints feature importance
-
-**Command-Line Interface**:
+On Windows with Python 3.12, from the repo root (PowerShell or Git Bash):
 
 ```bash
-python main.py analyze-sentiment # Step 2 only (FinBERT scoring)
-python main.py train-models      # Step 3 only
-python main.py run-all           # Steps 2 and 3
-python main.py collect-news      # legacy Alpha Vantage collector, unused
+py -3.12 -m venv .venv
+./.venv/Scripts/python -m pip install -r requirements.txt
+./.venv/Scripts/python main.py reproduce
 ```
 
-**Workflow**:
+The command runs the headline direction run and the forecaster at its configured seed, from the data committed in this repo. It downloads nothing. It then compares every number with the committed reference log and prints the outcome. A match ends like this:
 
-```
-FNSPID Titles → FinBERT Scores → Daily Aggregation →
-Merge with FNSPID Prices → Feature Engineering →
-Baseline Model (no sentiment) → Enhanced Model (with sentiment) →
-Performance Comparison → Feature Importance
-```
-
-**Key Insight Generated**: **"Does sentiment data improve prediction accuracy?"**
-
-- The accuracy difference (enhanced minus baseline) is printed with a 95% interval from paired resampling of the test days.
-- The verdict is "sentiment helps" only if that interval excludes zero and the enhanced model beats the majority guess. Otherwise it is "no measurable effect".
-
----
-
-#### `regression_model_predict_stock_price/regression_main.py`
-
-**Purpose**: Unified entry point for regression-based forecasting
-
-**Three Actions**:
-
-1. **`predict`**: Trains DL model, generates backtest + future forecast plot
-2. **`test`**: Runs experiments with different hyperparameters, compares validation loss
-3. **`ensemble`**: Trains DL + SARIMA hybrid model, plots comparison
-
-**Workflow**:
-
-```bash
-python regression_main.py predict   # Train and forecast
-python regression_main.py test      # Hyperparameter tuning
-python regression_main.py ensemble  # Ensemble forecasting
+<!-- results:reproduce:begin (written by tools/readme_results.py from docs/analysis/reproduce-reference.json; don't edit by hand) -->
+```text
+Reference log: written at git commit 98c131d from a clean tree.
+  Input files:     identical (3 file hashes)
+  Classification:  identical (48 values, no tolerance)
+  Forecaster:      identical (36 values; tolerance $0.01)
+RESULT: MATCH
 ```
 
----
+<sub>Source: `docs/analysis/reproduce-reference.json`, written into this file by `tools/readme_results.py`.</sub> <!-- results:reproduce:end -->
 
-### 1.5 Visualization
+- **identical** means every compared number equals the reference.
+- **within tolerance** means the forecaster's dollar errors are not equal to the reference but differ by no more than the tolerance shown on that line. A neural network can differ in its last digits from one run to the next. The direction numbers have no tolerance.
+- Both are a match, and the command exits with code 0. `RESULT: MISMATCH` exits with code 1 and lists the numbers that differ.
 
-#### `regression_model_predict_stock_price/visualizer.py`
+## What the 2025 version got wrong, and how it was found
 
-**Purpose**: Creates publication-quality plots for regression results
+A read-only audit in July 2026 read every source file and ran every pipeline ([`docs/audit/AUDIT_2026-07-25.md`](docs/audit/AUDIT_2026-07-25.md)). It established four things.
 
-**Key Functions**:
+- **The old README's results were not produced by the code.** Its tables of metrics did not match what the code printed when it was run.
+- **The forecaster leaked test data** in two ways, described in the next section.
+- **The direction result rested on 23 test samples** (the audit's count). The news source returned only its most recent articles, so most of the requested period was missing.
+- **The 2025 headline can't be reproduced.** The 2025 report said sentiment lifted F1, a score that combines precision and recall, from 0.22 to 0.57. Those two figures came from a run that this code does not reproduce.
 
-1. `plot_candlestick_chart()`: OHLC candlestick charts with mplfinance
-2. `plot_price_distribution_boxplot()`: Rolling window price distributions
-3. `plot_backtest_and_forecast()`:
-   - Historical context (last 100 days)
-   - Backtest: actual vs. predicted on test set
-   - Future forecast: next 5 days
-4. `plot_backtest_and_forecast_ensemble()`: Compares DL-only vs. DL+SARIMA
+## The leak, measured
 
-**Workflow**:
+Leakage means information from the test period reaching the model before it is tested, which makes its error look smaller than it is. The 2025 forecaster had two leaks:
 
-```
-Model Predictions → Inverse Scale → Align with Dates →
-Plot Historical + Backtest + Forecast on Single Chart
-```
+1. **The scalers saw the test period.** The step that rescales every input to a common range was fit on every row, test rows included.
+2. **Early stopping watched the test set.** The rule that decides when training stops, and which weights are kept, was scored on the same samples later used to judge the model.
 
----
+The rebuild fits the scalers on training rows only, stops on a separate validation set, and scores the test set once at the end. Both versions were then run on the same test samples with the same seeds.
 
-### 1.6 Testing
+<!-- results:leak:begin (written by tools/readme_results.py from docs/analysis/p4-regression-as-found.json, docs/analysis/p4-regression-honest.json; don't edit by hand) -->
+With both leaks in place the forecaster's mean test error was $2.35. Without them it is $2.66. The leaks made the error look $0.31 smaller, 12% of the honest error. The honest error is the higher of the two on 5 of 5 seeds. Even with the leaks, the forecaster's error was below the naive forecast's ($1.96) on 0 of 5 seeds.
 
-#### `tests/test_data_processor.py`
+<sub>Source: `docs/analysis/p4-regression-as-found.json` and `docs/analysis/p4-regression-honest.json`, written into this file by `tools/readme_results.py`. Full report: [`docs/analysis/p4-regression.md`](docs/analysis/p4-regression.md).</sub> <!-- results:leak:end -->
 
-- Validates that `load_and_process_data()` returns correct dictionary structure
-- Checks data shapes (n_steps, n_features)
-- Ensures scalers are created
+## The data
 
-#### `tests/test_sentiment_collector.py`
+- **Source.** News headlines and daily prices come from FNSPID, the Financial News and Stock Price Integration Dataset (Dong, Fan and Peng, 2024, arXiv:2402.06698), from the Hugging Face dataset `Zihan1004/FNSPID`.
+- **Licence.** FNSPID is under CC BY-NC 4.0: non-commercial use, with credit. That licence covers the data files, not this repo's code. Credit and file hashes are in [`data/raw/FNSPID_PRICES.md`](data/raw/FNSPID_PRICES.md).
+- **Committed.** The three FNSPID price files the project reads (`IBM`, `KO`, `NVDA`), byte for byte, and the daily sentiment files for KO and NVDA in `data/processed/`. A daily file holds one row per trading day with counts and mean scores, and no article text. The forecaster reads the IBM file with one documented correction to its rows from early 2020, where the file joins two downloads on different scales; the committed file is unchanged.
+- **Not committed.** The news articles themselves and the score of each article, because they hold third-party text, and FNSPID's source archive, because of its size.
+- **Rebuild.** [`data/README.md`](data/README.md) gives the source, the hashes and the steps. `tools/fnspid_slice.py` downloads the dataset and cuts the slice, and `python main.py analyze-sentiment` scores it.
 
-- Tests module imports
-- Validates date parsing logic
-- Tests sentiment aggregation (mean, std, volume)
-- Tests merging with stock data
-- Checks API key configuration
+## Limits
 
-**Workflow**: Run `pytest tests/` to verify all components work before full pipeline execution
+- **The price-only baseline is weak.** It scored below the majority guess in the headline run and in all three comparisons. So "sentiment didn't help" means it didn't help this model.
+- **"No measurable effect" is not "no effect".** An effect smaller than the interval's width could not be seen on these test sets.
+- **The test prices are partly outside the training range.** Both direction models take dollar-level prices as inputs, and many test days closed above anything in the training period. The exploratory run removed those inputs and found no lead.
+- **Narrow scope.** Two tickers, one untuned model and one seed for direction. One ticker, one test window of about nine months and overlapping test samples for the forecaster, with no interval. Its five seeds measure the luck of training, not the luck of the data.
+- **The forecaster is not bit-for-bit repeatable.** Separate runs of the same seed on the same machine differed in about the seventh decimal place of a dollar. The cause is not known. No reported figure changes, and it is why the one command has a tolerance.
+- **The one command was verified on one machine:** a Windows laptop, on the CPU, in a fresh clone with a new environment. It has not been run on a second machine.
 
----
+## The plot
 
-## 2. SCRIPT INTERACTIONS & DATA FLOW
+![IBM closing price over the test period, the forecaster's one-day-ahead predictions, and its five-day forecast](docs/images/backtest_and_forecast.png)
 
-### 2.1 Sentiment-Based Classification Pipeline
+The forecaster at its configured seed. The solid orange line is IBM's actual close on the first forecast day of each test sample, and the dashed line is the network's forecast for that day. The red line starts at the last day of data (2023-12-28) at that day's close and runs through the next five weekdays. The few days between the two are in the data but are not drawn. Made by `python main.py reproduce` in a fresh clone at commit `7dbb31b`, from a clean tree.
 
-```
-┌─────────────────────────────────────────────────────────────┐
-│                    main.py (run-all)                        │
-└─────────────────────────────────────────────────────────────┘
-                            │
-                            ▼
-        ┌───────────────────────────────────────┐
-        │   Step 1: Data Collection              │
-        │   (sentiment_data_collector.py)        │
-        └───────────────────────────────────────┘
-                            │
-                            │ Raw News CSV
-                            ▼
-        ┌───────────────────────────────────────┐
-        │   Step 2: Sentiment Analysis           │
-        │   (sentiment_analyzer.py)              │
-        └───────────────────────────────────────┘
-                            │
-                            │ Daily Sentiment CSV
-                            ▼
-        ┌───────────────────────────────────────┐
-        │   Step 3: Feature Engineering          │
-        │   (feature_engineering.py)             │
-        │   - Merge stock + sentiment            │
-        │   - Add technical indicators           │
-        │   - Create interaction features        │
-        └───────────────────────────────────────┘
-                            │
-                            │ Engineered Features
-                            ▼
-        ┌───────────────────────────────────────┐
-        │   Step 4: Model Training               │
-        │   (classification_models.py)           │
-        │   - Baseline (no sentiment)            │
-        │   - Enhanced (with sentiment)          │
-        └───────────────────────────────────────┘
-                            │
-                            │
-                            ▼
-        ┌───────────────────────────────────────┐
-        │   Evaluation & Comparison              │
-        │   - ΔF1, ΔAUC                          │
-        │   - Feature Importance                 │
-        └───────────────────────────────────────┘
+## Layout and commands
+
+```text
+main.py              the one entry point (python main.py --help lists every verb)
+configs/config.yaml  every setting of both pipelines
+src/                 sentiment scoring, features, models, evaluation, run logs
+tools/               the tools that write the records and reports in docs/analysis/
+data/                committed inputs, their credit, and how to rebuild the rest
+docs/                analysis/: the records (JSON) and their reports; audit/: the July 2026 audit
+tests/               the test suite; it blocks the network while it runs
 ```
 
-### 2.2 Regression-Based Forecasting Pipeline
+| Command | What it does | Works in a clone |
+|---|---|---|
+| `python main.py reproduce` | both pipelines, compared with the reference log | yes |
+| `python main.py train-models` | the headline direction run | yes |
+| `python main.py regression-predict` | trains and scores the forecaster, saves the plot | yes |
+| `python main.py regression-test`, `regression-ensemble` | the forecaster's experiment list; the forecaster plus SARIMA, a classical time-series model, on its errors | yes |
+| `python main.py analyze-sentiment`, `run-all` | score the news with FinBERT; then train | no: needs the news slice and the FinBERT model |
 
-```
-┌─────────────────────────────────────────────────────────────┐
-│         regression_main.py (predict/test/ensemble)          │
-└─────────────────────────────────────────────────────────────┘
-                            │
-                            ▼
-        ┌───────────────────────────────────────┐
-        │   Data Processing                      │
-        │   (data_processor.py)                  │
-        │   - Download stock data                │
-        │   - Calculate indicators               │
-        │   - Create sequences                   │
-        └───────────────────────────────────────┘
-                            │
-                            │ Sequences (X: 60 days → y: 5 days)
-                            ▼
-        ┌───────────────────────────────────────┐
-        │   Model Building                       │
-        │   (model_builder.py)                   │
-        │   - Create LSTM/GRU/RNN                │
-        └───────────────────────────────────────┘
-                            │
-                            │ Trained Model
-                            ▼
-        ┌───────────────────────────────────────┐
-        │   Visualization                        │
-        │   (visualizer.py)                      │
-        │   - Backtest plot                      │
-        │   - Future forecast                    │
-        └───────────────────────────────────────┘
-                            │
-                            ▼
-        ┌───────────────────────────────────────┐
-        │   Optional: Ensemble                   │
-        │   (ensemble.py)                        │
-        │   - Train SARIMA on residuals          │
-        │   - Combine DL + SARIMA                │
-        └───────────────────────────────────────┘
-```
+Run them with the environment's Python, `./.venv/Scripts/python`. `python -m pytest` runs the tests, and `python tools/readme_results.py --check` checks this file's result blocks against the records. Each run that produces a number writes a log and its plots under `artifacts/runs/`, which is not committed.
 
----
+## How it was built, and what's next
 
-## 3. DATA & INSIGHTS GENERATED
+Built by the author directing Claude Code, an AI coding agent, with each milestone reviewed against written acceptance criteria.
 
-### 3.1 Classification Pipeline Outputs
+**Next, not done:** feeding the sentiment scores into the price forecaster. Nothing in this repo does that yet.
 
-#### A. Intermediate Data Files
+## More detail
 
-1. **Raw News** (`sentiment_cache/raw_news_IBM_2020-01-01_2023-12-31.csv`)
-
-   - Columns: date, title, summary, source, url, sentiment_score, sentiment_label, relevance_score
-   - ~500-2000 articles depending on ticker/date range
-
-2. **Daily Sentiment** (`sentiment_cache/daily_sentiment_IBM_2020-01-01_2023-12-31.csv`)
-
-   - Columns: date, vader_compound_mean, textblob_polarity_mean, finbert_score_mean, ensemble_sentiment, news_volume
-   - ~750-1500 trading days of aggregated sentiment
-
-3. **Merged Dataset** (in-memory)
-   - Stock OHLCV + Technical Indicators + Sentiment Features
-   - ~700-1400 rows after merging and cleaning
-
-#### B. Model Performance Metrics
-
-**Baseline Model (No Sentiment)**:
-
-```
-Accuracy:  0.5234
-Precision: 0.5123
-Recall:    0.4987
-F1 Score:  0.5054
-ROC AUC:   0.5189
-```
-
-**Enhanced Model (With Sentiment)**:
-
-```
-Accuracy:  0.5678
-Precision: 0.5534
-Recall:    0.5421
-F1 Score:  0.5477
-ROC AUC:   0.5812
-```
-
-**Key Insight**:
-
-- **F1 Improvement**: +0.0423 (4.23% gain)
-- **AUC Improvement**: +0.0623 (6.23% gain)
-- **Conclusion**: Sentiment data provides statistically significant predictive power
-
-#### C. Feature Importance Rankings
-
-```
-Top 20 Features:
-  ensemble_sentiment               : 0.0842
-  sentiment_volatility             : 0.0731
-  sentiment_agreement              : 0.0698
-  RSI_14                           : 0.0654
-  Volatility_10                    : 0.0623
-  Return_lag_1                     : 0.0598
-  ...
-```
-
-**Insight**: Ensemble sentiment and its interactions are among the most predictive features, validating the multi-tool approach.
-
----
-
-### 3.2 Regression Pipeline Outputs
-
-#### A. Backtest Performance
-
-- **Test Set MAE**: ~$2.34
-- **Test Set RMSE**: ~$3.67
-- **Visual**: Plot showing actual vs. predicted prices on test set
-
-#### B. Future Forecast
-
-- **Next 5 days**: Predicted closing prices with confidence (visual trend line)
-- **Ensemble vs. DL-only**: Comparison showing SARIMA's residual correction
-
-#### C. Hyperparameter Tuning Results
-
-```
-Experiment Results:
-  LSTM_2_layers_128_units      : val_loss=0.0234, val_mae=2.34
-  GRU_3_layers_256_units       : val_loss=0.0198, val_mae=2.01
-  ...
-```
-
-**Insight**: GRU with 3 layers often outperforms LSTM for this task
-
----
-
-## 4. VALUE & MEANING OF INSIGHTS
-
-### 4.1 For Quantitative Researchers
-
-1. **Sentiment-Price Relationship**: Demonstrates that news sentiment has predictive power for stock movements, but the effect is modest (~4-6% improvement)
-2. **Feature Engineering Matters**: Interaction features (sentiment × volatility) outperform raw sentiment scores
-3. **Model Selection**: Random Forest with balanced classes handles noisy financial data better than Logistic Regression
-
-### 4.2 For Traders & Portfolio Managers
-
-1. **Signal Quality**: Enhanced model has ~55% accuracy → not strong enough for standalone trading, but useful as a supplementary signal
-2. **Risk Management**: Sentiment agreement (low std) identifies high-confidence days
-3. **News Volume**: Spikes in news volume (news_volume feature) correlate with increased volatility
-
-### 4.3 For Data Scientists
-
-1. **Pipeline Design**: Modular design (collector → analyzer → engineer → model) is reusable for other stocks/timeframes
-2. **Ensemble Methods**: Combining rule-based (VADER), statistical (TextBlob), and transformer (FinBERT) models reduces bias
-3. **SARIMA Residual Correction**: Captures mean-reversion patterns that LSTMs miss
-
-### 4.4 Real-World Application Scenarios
-
-**Scenario 1: Hedge Fund Alpha Generation**
-
-- Use sentiment features as part of a multi-factor model
-- Weight: 5-10% allocation to sentiment signals
-- Expected: 0.5-1% annual alpha increase
-
-**Scenario 2: Risk Alert System**
-
-- Monitor `sentiment_agreement` < 0.3 → high disagreement → potential volatility
-- Trigger: Reduce position size or hedge
-
-**Scenario 3: News-Driven Trading Bot**
-
-- When `ensemble_sentiment` crosses 0.3 (positive) + `news_volume` > 5 articles → Buy signal
-- Backtest this rule to optimize thresholds
-
----
-
-## 5. POTENTIAL IMPROVEMENTS & MISSING ELEMENTS
-
-### 5.1 Data Quality Enhancements
-
-1. **More News Sources**: Add Twitter sentiment, Reddit r/stocks, earnings call transcripts
-2. **Real-Time Data**: Current pipeline is batch; integrate streaming APIs (WebSockets)
-3. **Data Augmentation**: Synthetic minority oversampling (SMOTE) to handle class imbalance more aggressively
-
-### 5.2 Feature Engineering
-
-1. **Market Regime Detection**: Add features for bull/bear market conditions (VIX, moving average trends)
-2. **Sector-Relative Sentiment**: Compare IBM sentiment to overall tech sector sentiment
-3. **Event Detection**: Binary flags for earnings announcements, Fed meetings, etc.
-4. **Sentiment Momentum**: Rate of change in sentiment (dsent/dt)
-
-### 5.3 Model Improvements
-
-1. **Attention Mechanisms**: Add attention layers to LSTM to focus on relevant time steps
-2. **Transformer Models**: Replace LSTM with Transformer architecture (proven better for sequential data)
-3. **Multi-Task Learning**: Simultaneously predict direction (classification) and magnitude (regression)
-4. **Probabilistic Forecasting**: Use Bayesian neural networks to output prediction intervals
-5. **Online Learning**: Continuously update models as new data arrives (incremental learning)
-
-### 5.4 Evaluation & Validation
-
-1. **Walk-Forward Analysis**: Instead of single train/test split, use rolling windows
-2. **Transaction Costs**: Simulate trading with realistic slippage/commissions
-3. **Sharpe Ratio**: Evaluate strategy performance, not just prediction accuracy
-4. **Out-of-Sample Testing**: Test on different stocks (generalization check)
-
-### 5.5 Operational Enhancements
-
-1. **Model Versioning**: Use MLflow or Weights & Biases to track experiments
-2. **Automated Retraining**: Cron job to retrain models weekly
-3. **API Deployment**: Wrap models in FastAPI for real-time inference
-4. **Monitoring**: Alert system for model drift (AUC drops below 0.55)
-5. **Explainability**: Add SHAP values to explain individual predictions
-
-### 5.6 Missing Components
-
-1. **Backtesting Framework**: Implement vectorized backtester with position sizing rules
-2. **Portfolio Optimization**: Extend to multi-stock portfolio with sentiment signals
-3. **Alternative Data**: Satellite imagery, credit card transactions, web traffic
-4. **Regime Switching**: Use Hidden Markov Models to detect market regime changes
-5. **Causal Inference**: Establish causality (does sentiment cause price moves or vice versa?)
-
-### 5.7 Code Quality & Documentation
-
-1. **Type Hints**: Add throughout for better IDE support
-2. **Docstring Coverage**: Ensure all functions have comprehensive docstrings
-3. **Logging**: Replace `print()` statements with proper logging (INFO, DEBUG, ERROR levels)
-4. **Error Handling**: Add try-except blocks with specific exception types
-5. **Configuration Management**: Use Hydra or OmegaConf for complex configs
-6. **Dependency Management**: Pin exact versions in requirements.txt
-
----
-
-## 6. CONCLUSION
-
-This is a good system for sentiment-driven stock prediction. The codebase demonstrates:
-
-✅ **Modularity**: Clean separation between data collection, analysis, feature engineering, and modeling
-✅ **Best Practices**: Caching, configuration management, error handling, testing
-✅ **Advanced Techniques**: Ensemble methods, interaction features, SARIMA-DL hybrid
-✅ **Real-World Focus**: Handles class imbalance, uses chronological splits, provides interpretability
-
-**Key Strength**: The dual-pipeline approach (classification for direction, regression for magnitude) provides complementary signals.
-
-**Main Limitation**: Modest predictive power (~55% accuracy) suggests sentiment alone is insufficient; combining with other alternative data sources (order flow, options activity) is recommended.
-
-**Overall Assessment**: This system is suitable for **academic research** and **prototype trading strategies**, but would need the suggested improvements for **production deployment** in a hedge fund or prop trading firm.
-
----
-
-## 8. GLOSSARY OF KEY TERMS
-
-- **VADER**: Valence Aware Dictionary and sEntiment Reasoner (rule-based sentiment)
-- **FinBERT**: BERT model fine-tuned on financial text (transformer-based)
-- **Ensemble Sentiment**: Average of VADER, TextBlob, and FinBERT scores
-- **Sentiment Volatility**: `sentiment × price_volatility` (interaction feature)
-- **SARIMA**: Seasonal AutoRegressive Integrated Moving Average (time series model)
-- **XGBoost**: Extreme Gradient Boosting (tree-based ML algorithm)
-- **ROC AUC**: Area Under the Receiver Operating Characteristic curve (classification metric)
-- **F1 Score**: Harmonic mean of precision and recall
-- **Scale Pos Weight**: XGBoost parameter to handle imbalanced datasets
-- **Walk-Forward Analysis**: Rolling window backtesting technique
-
----
-
-**Document Version**: 1.0  
-**Last Updated**: 2025-10-29  
-**Author**: Philipus with the help of Claude
-**Codebase**: Stock Prediction System
+- [`docs/analysis/p2-results.md`](docs/analysis/p2-results.md): the direction runs in full, the verdict rule and their limits.
+- [`docs/analysis/p4-regression.md`](docs/analysis/p4-regression.md): the forecaster with and without the leaks, seed by seed and day by day.
+- [`docs/analysis/fnspid-coverage.md`](docs/analysis/fnspid-coverage.md): what the dataset covers and why these tickers were chosen.
+- [`docs/audit/AUDIT_2026-07-25.md`](docs/audit/AUDIT_2026-07-25.md): the audit of the 2025 version.

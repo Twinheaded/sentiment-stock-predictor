@@ -1,0 +1,18 @@
+# Settings for tools/readme_results.py (P5, PHI-175).
+#
+# The README's result figures are written by that tool from the committed
+# records below, between markers. Nothing here is a result.
+
+readme: README.md
+
+# The committed records the blocks are written from.
+records:
+  classification: docs/analysis/p2-results-data.json
+  forecaster_honest: docs/analysis/p4-regression-honest.json
+  forecaster_as_found: docs/analysis/p4-regression-as-found.json
+  reproduce_reference: docs/analysis/reproduce-reference.json
+
+# The reports a reader is sent to for the detail behind each record.
+reports:
+  classification: docs/analysis/p2-results.md
+  forecaster: docs/analysis/p4-regression.md

@@ -121,7 +121,7 @@ With both leaks in place the forecaster's mean test error was $2.35. Without the
 
 ![IBM closing price over the test period, the forecaster's one-day-ahead predictions, and its five-day forecast](docs/images/backtest_and_forecast.png)
 
-The forecaster at its configured seed. The solid orange line is IBM's actual close on the first forecast day of each test sample, and the dashed line is the network's forecast for that day. The red line starts at the last day of data (2023-12-28) at that day's close and runs through the next five weekdays. The few days between the two are in the data but are not drawn. Made by `python main.py reproduce` in a fresh clone at commit `7dbb31b`, from a clean tree.
+The forecaster at its configured seed. The solid orange line is IBM's actual close on the first forecast day of each test sample, and the dashed line is the network's forecast for that day. The dashed line tracks the actual price because each forecast starts from the latest known close, not because the network forecasts well: the naive forecast has the lower one-day-ahead error on every seed ([`docs/analysis/p4-regression.md`](docs/analysis/p4-regression.md)). The red line starts at the last day of data (2023-12-28) at that day's close and runs through the next five weekdays. The few days between the two are in the data but are not drawn. Made by `python main.py reproduce` in a fresh clone at commit `7dbb31b`, from a clean tree.
 
 ## Layout and commands
 
@@ -147,7 +147,7 @@ Run them with the environment's Python, `./.venv/Scripts/python`. `python -m pyt
 
 ## How it was built, and what's next
 
-Built by the author directing Claude Code, an AI coding agent, with each milestone reviewed against written acceptance criteria.
+Built by Philipus Sanjaya directing Claude Code, an AI coding agent, with each milestone reviewed against written acceptance criteria.
 
 **Next, not done:** feeding the sentiment scores into the price forecaster. Nothing in this repo does that yet.
 

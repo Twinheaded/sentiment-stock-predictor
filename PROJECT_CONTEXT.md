@@ -169,6 +169,15 @@ every run is identical.
   Harness, `.baseline/phi174` against `.baseline/phi175`: 30 identical, the two
   probability files within 2.220e-16, stdout differing only in the run log's timestamp.
   The harness baseline is now `.baseline/phi175`. `pytest`: 309 passed.
+- **Rework after review (29 Nov 2026).** The plot's caption now says the dashed line
+  tracks the actual price because each forecast starts from the latest known close, and
+  that the naive forecast has the lower one-day-ahead error on every seed
+  (`docs/analysis/p4-regression.md`, the day 1 columns). The README names who built it.
+  `tests/test_p5_readme.py` bans the student ID by its shape and no longer holds it.
+  `SEQUENCE_CACHE_DIR` left `src/config/paths.py`: nothing read it. `pytest`: 312
+  passed. The final check, a new clone at the rework commit built with exactly the
+  README's three commands, is recorded on PHI-175 with its evidence in
+  `.baseline/phi175-clone-final/`.
 - **Left for P6:** the CV and case-study wording (§7), making the repo public, a licence
   for the code, and the local folder path that two committed P4 records and the audit
   document still hold.
@@ -226,7 +235,7 @@ py -3.12 -m venv .venv
 ```
 
 ```bash
-./.venv/Scripts/python -m pytest          # 309 tests since P5; the network is blocked while they run (P4); all pass in a clone
+./.venv/Scripts/python -m pytest          # 312 tests since P5; the network is blocked while they run (P4); all pass in a clone
 ./.venv/Scripts/python tools/readme_results.py --check   # the README's result blocks against the committed records (P5)
 ./.venv/Scripts/python main.py --help
 ```

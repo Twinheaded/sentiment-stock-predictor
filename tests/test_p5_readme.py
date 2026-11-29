@@ -208,8 +208,7 @@ def test_the_readme_says_what_it_must(readme):
 
 
 @pytest.mark.parametrize("unwanted", [
-    "104088709",            # the student ID
-    "D:\\", "C:\\", "Users", "002_Workspace",
+    "D:\\", "C:\\", "Users", "_Workspace",
     "0.5234", "0.5678", "0.0842", "2.34", "3.67",   # AUD-002's figures
     "regression_main",      # AUD-008's command
     "GRU_3_layers",
@@ -219,6 +218,29 @@ def test_the_readme_says_what_it_must(readme):
 ])
 def test_the_readme_leaves_out(readme, unwanted):
     assert unwanted not in readme
+
+
+def test_the_readme_holds_no_student_id(readme):
+    """Banned by its shape, a run of exactly nine digits, so that this file
+    doesn't hold the ID either."""
+    assert not re.search(r"(?<!\d)\d{9}(?!\d)", readme)
+
+
+def test_this_test_file_holds_no_student_id_or_local_folder_name():
+    source = open(__file__, encoding="utf-8").read()
+    assert not re.search(r"(?<!\d)\d{9}(?!\d)", source)
+    assert not re.search(r"\d{3}_Workspace", source)
+
+
+def test_the_plot_caption_says_the_dashed_line_is_not_skill(readme):
+    prose = " ".join(readme.split())
+    assert "starts from the latest known close" in prose
+    assert "the naive forecast has the lower one-day-ahead error on every seed" in prose
+
+
+def test_the_readme_names_who_built_it(readme):
+    assert "Built by Philipus Sanjaya directing Claude Code" in readme
+    assert "the author" not in readme
 
 
 def test_the_readme_does_not_say_the_repo_is_public(readme):

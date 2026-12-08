@@ -12,11 +12,7 @@ name: reproduce
 on:
   workflow_dispatch:
   push:
-    branches:
-      - main
-      # TEMPORARY (PHI-176): lets the first run happen from this branch,
-      # before main has the file. Removed again before main is pushed.
-      - sanjayaphilipus11/phi-176-p6-claims-sync-and-go-public
+    branches: [main]
 
 permissions:
   contents: read

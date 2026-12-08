@@ -202,7 +202,7 @@ def test_the_readme_says_what_it_must(readme):
         "docs/analysis/p4-regression.md",
         "docs/audit/AUDIT_2026-07-25.md",
         "data/README.md",
-        "one machine",
+        "two Windows machines, not on macOS or Linux",  # P6: laptop + GitHub's machine
     ]:
         assert phrase in prose, phrase
 

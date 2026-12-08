@@ -115,7 +115,7 @@ With both leaks in place the forecaster's mean test error was $2.35. Without the
 - **The test prices are partly outside the training range.** Both direction models take dollar-level prices as inputs, and many test days closed above anything in the training period. The exploratory run removed those inputs and found no lead.
 - **Narrow scope.** Two tickers, one untuned model and one seed for direction. One ticker, one test window of about nine months and overlapping test samples for the forecaster, with no interval. Its five seeds measure the luck of training, not the luck of the data.
 - **The forecaster is not bit-for-bit repeatable.** Separate runs of the same seed on the same machine differed in about the seventh decimal place of a dollar. The cause is not known. No reported figure changes, and it is why the one command has a tolerance.
-- **The one command was verified on one machine:** a Windows laptop, on the CPU, in a fresh clone with a new environment. It has not been run on a second machine.
+- **The one command was verified on two Windows machines, not on macOS or Linux:** a Windows laptop, on the CPU, in a fresh clone with a new environment; and GitHub's own Windows machine, from a fresh checkout, by `.github/workflows/reproduce.yml`, which runs again on every push to `main`. There the forecaster came out within tolerance, as it sometimes does on the laptop.
 
 ## The plot
 

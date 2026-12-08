@@ -204,6 +204,11 @@ every run is identical.
 - **`.github/workflows/reproduce.yml`** runs the README's three commands from a fresh
   checkout on GitHub's own Windows machine (`windows-latest`, never self-hosted), on a
   manual start and on every push to `main`. A MISMATCH there is reported, not tuned away.
+  Its first run, from the P6 branch at `5ae3acb` (8 Dec, Windows Server 2025 image,
+  Python 3.12.10): `RESULT: MATCH`, with input files identical, classification identical
+  (48 values) and the forecaster within tolerance (largest difference $0.000001); the tree
+  was clean afterwards. That run used a temporary trigger for the branch, removed before
+  `main` got the file. Run: https://github.com/Twinheaded/sentiment-stock-predictor/actions/runs/48043306687
 
 Everything here was observed on this laptop on 8 Nov 2026 unless marked *estimate* or
 dated otherwise. File references are `path:line` at `2b3f24d` unless a line says P2;
@@ -237,7 +242,8 @@ It holds two independent pipelines behind one CLI:
 
 Status against that definition (26 Nov 2026): **#1 was demonstrated on this laptop**
 (P4, and again in P5 after the clean-up: a clean clone, a new environment,
-`python main.py reproduce`, `RESULT: MATCH`). **#2 holds since P3**
+`python main.py reproduce`, `RESULT: MATCH`), and on 8 Dec 2026 on GitHub's own Windows
+machine from a fresh checkout (P6, `RESULT: MATCH`, forecaster within tolerance). **#2 holds since P3**
 (`docs/analysis/p3-regression-leakage.md`). **#3 holds for classification** (598 test
 days, `docs/analysis/p2-results.md`). **#4 holds since P5, pending Phil's read of the
 wording:** the README's figures are written from committed records by
@@ -708,7 +714,7 @@ by P2 say so. The CV and case study still need rewording from P5's numbers (P6).
 | C7 | "proved every deterministic artifact bit-identical before and after refactoring" | Supported | PHI-76 close-out; reconfirmed today: 27 identical vs `p5` |
 | C8 | "adding sentiment features lifted classification F1 from 0.22 to 0.57 on 35 features" | **Contradicted** | *After P2:* KO on FNSPID gives F1 0.3625 → 0.4615 on 28 features, and by the pre-declared rule sentiment has no measurable effect. *On 8 Nov:* this repo gave F1 0.3810 → 0.5185 (35 features was right). 0.22 → 0.57 comes from the submitted 2025 report's run, which today's code and data don't reproduce. NEW-01 also affects one test label. **Since P5 the README says so:** it quotes 0.22 and 0.57 as history, labelled as not reproducible, and gives the measured result. The CV line itself is still to be reworded (P6). |
 | C9 | "leakage fix and migration to the FNSPID dataset in progress" | **Out of date** (P3) | both are done for what they covered: the classification pipeline runs on FNSPID (P1, P2) and the regression leakage is fixed and measured (P3, `docs/analysis/p3-regression-leakage.md`). Since P4 the forecaster reads FNSPID's IBM price file too (`docs/analysis/p4-regression.md`). Since P5 the README reports both as done, with their measured results. The CV line is still to be reworded (P6) |
-| C10 | Summary: ML pipelines "built and audited … with a focus on reproducibility and honest evaluation" | **Supported in this repo since P5** | the audit is real (`docs/audit/`); a clone reproduces with one command (P4, shown again in P5 on this laptop only); the README's figures are written from committed records and state both null results (AUD-002 and NEW-02 fixed). Limits to keep beside the claim: verified on one machine, and the forecaster repeats to about the seventh decimal place, not bit for bit (PHI-182). *Before P5:* "Not yet": the README still carried fabricated results |
+| C10 | Summary: ML pipelines "built and audited … with a focus on reproducibility and honest evaluation" | **Supported in this repo since P5** | the audit is real (`docs/audit/`); a clone reproduces with one command (P4, shown again in P5 on this laptop and in P6 on GitHub's Windows machine); the README's figures are written from committed records and state both null results (AUD-002 and NEW-02 fixed). Limits to keep beside the claim: verified on two Windows machines (the laptop, and GitHub's own since P6), not on macOS or Linux, and the forecaster repeats to about the seventh decimal place, not bit for bit (PHI-182). *Before P5:* "Not yet": the README still carried fabricated results |
 
 ### Case study
 
@@ -956,8 +962,9 @@ TensorFlow regression gains nothing (no GPU on native Windows). **Recommendation
    is seeded with deterministic ops on, and a seed run twice in one command gives
    identical predictions. **Not fully closed:** P4 found that separate runs of the same
    seed on this laptop can differ in about the seventh decimal place of a dollar (3
-   results in 13 runs; cause unknown, PHI-182). Not yet checked on another machine,
-   where the difference could be larger.
+   results in 13 runs; cause unknown, PHI-182). On GitHub's Windows machine (P6, 8 Dec)
+   the largest difference from the reference was $0.000001, inside the $0.01 tolerance.
+   Not checked on macOS or Linux.
 6b. **The forecaster loses to a naive forecast** (P3). Honest test MAE $2.73 against $1.80,
    on all five seeds. Any public claim about the forecaster has to say so, and P7's go
    decision should weigh it (notes in §9 of the leakage report).

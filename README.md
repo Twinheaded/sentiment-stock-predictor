@@ -143,7 +143,7 @@ tests/               the test suite; it blocks the network while it runs
 | `python main.py regression-test`, `regression-ensemble` | the forecaster's experiment list; the forecaster plus SARIMA, a classical time-series model, on its errors | yes |
 | `python main.py analyze-sentiment`, `run-all` | score the news with FinBERT; then train | no: needs the news slice and the FinBERT model |
 
-Run them with the environment's Python, `./.venv/Scripts/python`. `python -m pytest` runs the tests, and `python tools/readme_results.py --check` checks this file's result blocks against the records. Each run that produces a number writes a log and its plots under `artifacts/runs/`, which is not committed.
+Run them with the environment's Python, `./.venv/Scripts/python`. `python -m pytest` runs the tests, and `python tools/readme_results.py --check` checks this file's result blocks against the records. Each run that produces a number writes a log and its plots under `artifacts/runs/`, which is not committed. `regression-predict` and `regression-ensemble` save their plot and then open it in a window, and they wait until that window is closed; to run them without a window, set the environment variable `MPLBACKEND=Agg` first. `reproduce` never opens one.
 
 ## How it was built, and what's next
 

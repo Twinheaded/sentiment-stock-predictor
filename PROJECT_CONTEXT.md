@@ -88,7 +88,7 @@ it starts (`tests/conftest.py`, `tests/netguard/`; NEW-09). `requirements.txt` l
 needed.
 
 **Updated 25 Nov 2026 by P4 Phase E (PHI-174, the demonstration):** the branch at
-`f9b9f3d` was cloned into a new folder on D:, a new `.venv` was built from
+`f9b9f3d` was cloned into a new folder outside the repo, a new `.venv` was built from
 `requirements.txt`, and `python main.py reproduce` was run there. The fresh
 environment's `pip freeze` equals `requirements.txt` (86 lines). The price files'
 hashes match. Result: input files identical, classification identical (48 values),
@@ -151,8 +151,8 @@ every run is identical.
   (86 lines to 81). In both forecast plots the forecast line now starts on the last day
   of data (2023-12-28) at that day's close; the backtest lines still end on 2023-12-21
   (each test sample's first target day), so the days between are not drawn.
-- **Phase B, the fresh clone.** The branch at `7dbb31b` was cloned to a new folder on D:
-  and a new `.venv` built from `requirements.txt`. `pip freeze` equals `requirements.txt`
+- **Phase B, the fresh clone.** The branch at `7dbb31b` was cloned to a new folder
+  outside the repo and a new `.venv` built from `requirements.txt`. `pip freeze` equals `requirements.txt`
   (81 lines); the price files' hashes match; `python main.py reproduce` gave input files
   identical, classification identical (48 values), forecaster **identical** (36 values),
   `RESULT: MATCH`; `pytest` 264 passed; `git status` empty afterwards. Evidence:
@@ -181,6 +181,29 @@ every run is identical.
 - **Left for P6:** the CV and case-study wording (§7), making the repo public, a licence
   for the code, and the local folder path that two committed P4 records and the audit
   document still hold.
+
+**Updated 8 Dec 2026 by P6 Part 1 (PHI-176, ready to go public):**
+
+- **Redactions, after the fact.** `docs/analysis/p4-regression-honest.json` and
+  `p4-regression-as-found.json` had a local folder in one string each (the first with the
+  student ID); `docs/audit/AUDIT_2026-07-25.md` had the student ID in the folder name and
+  two local paths. Each string now holds a placeholder, and each file says so in a
+  `redaction_note` field or a note at the top. No number, hash or other field changed.
+- **Headlines reworded (Phil, 8 Dec).** `docs/analysis/finbert-vs-ensemble.md` quoted
+  seven news headlines; it now describes each in its own words and says so. Dates,
+  scores, publishers and the verdict are unchanged. The quotes, the old paths and the
+  student ID stay in git history by Phil's decisions of 6 and 8 Dec.
+- **History searched** for secrets and publisher text, every commit on every ref: no
+  secret; the seven headlines in `c2cb1b5` and `7dbb31b` and nothing else. The method
+  and counts are on PHI-176.
+- **Notes about the laptop's own drives** are gone from this file (where clones and the
+  FNSPID download sat). The machine's description in §4 stays: it says where results
+  were observed.
+- **The README** now says `regression-predict` and `regression-ensemble` open a plot
+  window and wait for it to close.
+- **`.github/workflows/reproduce.yml`** runs the README's three commands from a fresh
+  checkout on GitHub's own Windows machine (`windows-latest`, never self-hosted), on a
+  manual start and on every push to `main`. A MISMATCH there is reported, not tuned away.
 
 Everything here was observed on this laptop on 8 Nov 2026 unless marked *estimate* or
 dated otherwise. File references are `path:line` at `2b3f24d` unless a line says P2;
@@ -836,7 +859,7 @@ below no longer exists. The notes below are kept as the 8 Nov record.
 | The pass | 131 s for 15,549,299 rows with Python's `csv` module; hashing 23 GB took under a minute |
 | Rows | 5,744,672 with a symbol (8,552 symbols), 9,804,627 without, 0 rejected |
 | Slice on disk | 401 MB of news for 13 symbols, 9 MB of prices, the 562 MB zip kept; the 23 GB file deleted |
-| Peak disk | about 24.2 GB on D:, nothing on C: |
+| Peak disk | about 24.2 GB |
 | Parquet | the official dataset offers none, so the full CSV was transferred |
 
 The table below is the pre-download estimate from the audit, kept for comparison.

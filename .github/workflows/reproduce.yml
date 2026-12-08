@@ -1,0 +1,65 @@
+# The README's "Reproduce it with one command" section, run on GitHub's own
+# Windows machine from a fresh checkout (P6, PHI-176).
+#
+# Steps 1 to 3 are the README's three commands exactly as written. A MISMATCH
+# here is a finding to report, not something to tune away: the tolerance and
+# the README's claim are Phil's decision.
+#
+# GitHub-hosted only. Never point this at a self-hosted runner.
+
+name: reproduce
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  reproduce:
+    name: README commands on windows-latest
+    runs-on: windows-latest
+    timeout-minutes: 60
+    defaults:
+      run:
+        shell: pwsh
+    steps:
+      - name: Fresh checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+
+      # The README assumes "Windows with Python 3.12". This provides it; it is
+      # not one of the three commands.
+      - name: Python 3.12 (the README's precondition)
+        uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0  # v7.1.0
+        with:
+          python-version: "3.12"
+
+      - name: Record the machine
+        run: |
+          py -3.12 --version
+          git log -1 --format="commit %h, %s"
+          git status --porcelain
+
+      - name: "README command 1: py -3.12 -m venv .venv"
+        run: py -3.12 -m venv .venv
+
+      - name: "README command 2: pip install -r requirements.txt"
+        run: ./.venv/Scripts/python -m pip install -r requirements.txt
+
+      - name: "README command 3: main.py reproduce"
+        run: ./.venv/Scripts/python main.py reproduce
+
+      - name: Tree still clean after reproduce
+        if: always()
+        run: git status --porcelain
+
+      - name: Keep the run logs
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9  # v7.0.2
+        with:
+          name: reproduce-run-logs
+          path: artifacts/runs/
+          retention-days: 30
+          if-no-files-found: warn

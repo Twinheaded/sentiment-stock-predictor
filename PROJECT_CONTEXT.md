@@ -210,6 +210,22 @@ every run is identical.
   was clean afterwards. That run used a temporary trigger for the branch, removed before
   `main` got the file. Run: https://github.com/Twinheaded/sentiment-stock-predictor/actions/runs/48043306687
 
+**Updated 16 Dec 2026 by P6 Part 2 (PHI-176, the site and the claims register):**
+
+- **The repo is public** since 15 Dec 2026 (Phil's own act, after chat Claude's read of
+  the history check). An anonymous request gets the repo page (status 200), and the
+  GitHub API reports `visibility: public`. The repo's description no longer holds the
+  student ID.
+- **The CV and the case study were rewritten** from this repo's results, with Phil, in
+  four review rounds on 15 and 16 Dec. The CV is a copy of Phil's Word file
+  (`Philipus_Sanjaya_CV_2026_P6.docx`, exported to PDF); only the three lines about this
+  project changed, and it is the site's `public/resume.pdf` (philsanjaya-dev `4d910d3`).
+  The case study is `src/content/projects/market-sentiment.md` at the same commit.
+- **§7 is re-run** against the new CV, the new case study and this public repo. Every row
+  is Supported. The old rows and what became of each are listed under §7.
+- **Found while checking, not fixed here:** the README credits the whole $0.31 to the
+  leaks, and its limits line misstates what the interval rules out (PHI-199).
+
 Everything here was observed on this laptop on 8 Nov 2026 unless marked *estimate* or
 dated otherwise. File references are `path:line` at `2b3f24d` unless a line says P2;
 P2 moved lines in `main.py` and rewrote `src/features/engineering.py` and
@@ -247,8 +263,9 @@ machine from a fresh checkout (P6, `RESULT: MATCH`, forecaster within tolerance)
 (`docs/analysis/p3-regression-leakage.md`). **#3 holds for classification** (598 test
 days, `docs/analysis/p2-results.md`). **#4 holds since P5, pending Phil's read of the
 wording:** the README's figures are written from committed records by
-`tools/readme_results.py` and checked by a test. **#5 doesn't yet:** the CV and case
-study still carry the 2025 figures and the repo is private (P6; see §7 and §11).
+`tools/readme_results.py` and checked by a test. **#5 holds since P6 Part 2 (16 Dec
+2026):** the repo is public, and every claim the CV and the case study make about the
+project is Supported by this repo (§7).
 
 ---
 
@@ -427,7 +444,7 @@ REGRESSION
 | GPU | None used. torch is `2.13.0+cpu`. TensorFlow prints "GPU support is not available on native Windows for TensorFlow >= 2.11". |
 | FinBERT | `ProsusAI/finbert` in the Hugging Face cache (`~/.cache/huggingface/hub`, 836 MB). Runs fine with `HF_HUB_OFFLINE=1`. |
 | Credentials | **None since P5.** No code reads a key or a `.env` file; `.env.example` and `python-dotenv` are gone. `.env` is still gitignored. Until P5 the only one was `ALPHA_VANTAGE_API_KEY` for the collector; that key was revoked in PHI-73. |
-| Repo | `Twinheaded/sentiment-stock-predictor`, **private** (`gh repo view --json visibility` → `PRIVATE`). |
+| Repo | `Twinheaded/sentiment-stock-predictor`, **public** since 15 Dec 2026 (GitHub API: `visibility: public`). Private until then. |
 | Machine | 20 logical CPUs, RTX 4050 6 GB (unused). |
 
 ---
@@ -685,65 +702,110 @@ and 008.
 | NEW-07 | Low | **Fixed by P4 Phase D:** `merge_scoring_stats` in `main.py` leaves the stats file alone when only timings differ (`tests/test_p4_reproduce.py`). **Changed by P2.** The daily file is rewritten byte-identically; `docs/analysis/p2-scoring-stats.json` (timings) is what dirties the repo now. *As found:* `analyze-sentiment` overwrites a tracked file, so following the docs dirties the repo. | `src/config/loader.py:84-85` + `.gitignore:40` |
 | NEW-08 | Low | **Obsolete after P2** (the collector was unused; P5 deleted it). *As found:* `relevance_score` is collected and never used; 57.6% of IBM-2023 articles score below 0.10 relevance. | `src/sentiment/collector.py:139`; `docs/analysis/finbert-vs-ensemble.md` |
 | NEW-09 | Low | **Fixed by P4 Phases B and D:** `test_data_processor` reads the committed IBM file, and the suite blocks the outside network for itself and for the programs it starts (`tests/conftest.py`, `tests/netguard/sitecustomize.py`); a test that opens a connection fails. *As found:* `test_data_processor` needs live internet (yfinance), so the suite fails offline. Since P2, `test_entrypoint_survives_piped_output` also needs the local FNSPID price file, and one FinBERT test skips when the model isn't cached. | `tests/test_data_processor.py:18-25` |
-| NEW-10 | Info | The repo is private, but the CV calls it a "public portfolio project". | `gh repo view` → `PRIVATE` |
+| NEW-10 | Info | **Fixed 15 Dec 2026:** Phil made the repo public (P6). *As found:* the repo was private, but the CV called it a "public portfolio project". | GitHub API: `visibility: public` |
 | NEW-11 | Info | **Partly closed:** `set_seed()` exists since P3 and run logs since P4 Phase C; there is still no `DECISIONS_LOG.md`. *As found:* Global rules not yet applied here: no run log (git SHA, data hash, seed), no `set_seed()`, no `DECISIONS_LOG.md`. (`data/README.md` was added by P1, 11 Nov.) | file listing |
 
 ---
 
 ## 7. Claims register
 
-Sources: CV `philsanjaya-dev/public/resume.pdf` (6 Nov 2026) and case study
-`philsanjaya-dev/src/content/projects/market-sentiment.md` (6 Nov 2026).
-**Supported** = this repo shows it today. **Not yet** = planned but not done.
-**Contradicted** = this repo shows something different.
+**Re-run 16 Dec 2026 (P6 Part 2, PHI-176).** Sources:
+- **CV:** philsanjaya-dev `public/resume.pdf` at `4d910d3`, which is
+  `Philipus_Sanjaya_CV_2026_P6.pdf` (SHA-256 `891cb085…`), the lines about this project.
+- **Case study:** philsanjaya-dev `src/content/projects/market-sentiment.md` at `4d910d3`:
+  frontmatter, metric cards and body.
+- **This repo:** public, at `39df0f6`.
 
-**P2 note (12 Nov 2026):** the classification pipeline was replaced, so every claim about
-its numbers, features and scorers now describes code that no longer exists. Rows changed
-by P2 say so. The CV and case study still need rewording from P5's numbers (P6).
+**Supported** = this repo shows it, or, where a row says so, Phil confirmed it (personal
+facts this repo can't show). Every row is Supported. The registers of 8 Nov to 8 Dec are
+in git history (`39df0f6:PROJECT_CONTEXT.md`); what became of each old row is listed at
+the end of this section.
 
 ### CV
 
 | # | Claim | Status | Evidence |
 |---|---|---|---|
-| C1 | "Coursework rebuilt into a public portfolio project" | **Contradicted** | repo is private (NEW-10). Becomes true when Phil makes it public. |
-| C2 | Stack: Python, TensorFlow/Keras, FinBERT, scikit-learn, pytest, GitHub | Supported | `requirements.txt`; all verbs ran |
-| C3 | Audit found plaintext credentials, fabricated README results, leakage (scaler fitted before split), ~23 test samples from free-tier truncation | Supported | AUD-001, 002, 004, 021 in `docs/audit/AUDIT_2026-07-25.md`; 23 test samples today |
-| C4 | "removed ~40% dead code" | **Contradicted** (overstated) | M3a dead-code commit `2442804` removed 611 of 2,809 source `.py` lines (22%). Net source shrink to HEAD is 19% (2,809 → 2,279). Gross `.py` deletions since `4cc5f9b` are 1,008 lines (36%), but that includes config files rewritten as YAML, which isn't dead code. |
-| C5 | src/ layout, one YAML config, one CLI | Supported | `src/`, `configs/config.yaml`, `main.py:415-463` |
-| C6 | "repaired the test suite" | Supported | 7 passed (was 0 collected) |
-| C7 | "proved every deterministic artifact bit-identical before and after refactoring" | Supported | PHI-76 close-out; reconfirmed today: 27 identical vs `p5` |
-| C8 | "adding sentiment features lifted classification F1 from 0.22 to 0.57 on 35 features" | **Contradicted** | *After P2:* KO on FNSPID gives F1 0.3625 → 0.4615 on 28 features, and by the pre-declared rule sentiment has no measurable effect. *On 8 Nov:* this repo gave F1 0.3810 → 0.5185 (35 features was right). 0.22 → 0.57 comes from the submitted 2025 report's run, which today's code and data don't reproduce. NEW-01 also affects one test label. **Since P5 the README says so:** it quotes 0.22 and 0.57 as history, labelled as not reproducible, and gives the measured result. The CV line itself is still to be reworded (P6). |
-| C9 | "leakage fix and migration to the FNSPID dataset in progress" | **Out of date** (P3) | both are done for what they covered: the classification pipeline runs on FNSPID (P1, P2) and the regression leakage is fixed and measured (P3, `docs/analysis/p3-regression-leakage.md`). Since P4 the forecaster reads FNSPID's IBM price file too (`docs/analysis/p4-regression.md`). Since P5 the README reports both as done, with their measured results. The CV line is still to be reworded (P6) |
-| C10 | Summary: ML pipelines "built and audited … with a focus on reproducibility and honest evaluation" | **Supported in this repo since P5** | the audit is real (`docs/audit/`); a clone reproduces with one command (P4, shown again in P5 on this laptop and in P6 on GitHub's Windows machine); the README's figures are written from committed records and state both null results (AUD-002 and NEW-02 fixed). Limits to keep beside the claim: verified on two Windows machines (the laptop, and GitHub's own since P6), not on macOS or Linux, and the forecaster repeats to about the seventh decimal place, not bit for bit (PHI-182). *Before P5:* "Not yet": the README still carried fabricated results |
+| C1 | "Coursework rebuilt into a public portfolio project" | Supported | public since 15 Dec 2026 (§4, NEW-10); rebuilt Aug–Nov 2026 (README intro) |
+| C2 | Stack: Python, TensorFlow/Keras, FinBERT (Hugging Face), scikit-learn, pytest, GitHub | Supported | `requirements.txt`; `src/sentiment/analyzer.py` (FinBERT); `tests/`; the repo is on GitHub |
+| C3 | "Led an AI-assisted audit of a stock prediction project, identifying data leakage, unreproducible results and a test set limited to 23 samples" | Supported | `docs/audit/AUDIT_2026-07-25.md`: auditor Claude Code; AUD-004 (leakage), AUD-002 (README results not what the code printed); 23 test samples. README, "What the 2025 version got wrong" (the 2025 headline can't be reproduced). Phil directed it (README, "How it was built") |
+| C4 | "Directed the Python refactoring, consolidating configuration and restoring automated tests while preserving deterministic outputs" | Supported | `54d1b7b`, `0a9714c` (one YAML config); `47033ec` (`pytest` from 0 tests run to 7 passed, AUD-005); the M3a harness compared deterministic outputs with a pre-refactor snapshot (§5: 27 identical, the probability files within 1e-15, 2 noisy by design) |
+| C5 | "Redesigned experiments using FNSPID data and evaluated sentiment across 598 trading days, finding no statistically significant improvement in prediction accuracy" | Supported | `docs/analysis/p2-results-data.json`, headline run: 598 test days, +2.0 points, 95% interval −1.8 to +6.0 (includes zero, so not significant at 95%); README Results |
+| C6 | Summary: ML pipelines "built and audited … with a focus on reproducibility and honest evaluation" | Supported | the audit (`docs/audit/`); one command reproduces the headline results (`main.py reproduce`; MATCH on the laptop and in GitHub runs 48043306687 and 48048609895); the README's figures are written from committed records. Limits: two Windows machines only; the forecaster repeats within a $0.01 tolerance, not bit for bit (PHI-182) |
 
 ### Case study
 
 | # | Claim | Status | Evidence |
 |---|---|---|---|
-| S1 | F1 baseline → enhanced 0.2222 → 0.5714 | **Contradicted** | after P2 (KO): 0.3625 → 0.4615. On 8 Nov (IBM): 0.3810 → 0.5185 |
-| S2 | Direction accuracy 39.1% → 47.8% | **Contradicted** | after P2: 48.8% → 50.8% (+2.0 points, interval −1.8 to +6.0). On 8 Nov: 43.5% → 43.5% |
-| S3 | ROC AUC 0.3917 for both, change +0.000 | **Contradicted** | after P2: 0.4679 → 0.5104. On 8 Nov: 0.3000 → 0.4333 |
-| S4 | 35 vs 18 features, 17 sentiment features removed | **Now outdated** (P2) | after P2: 28 vs 18, 10 sentiment features. Supported on 8 Nov (`.baseline/phi166/clf_feature_names.json`) |
-| S5 | 35 = OHLCV + 11 sentiment aggregates + 7 technical + 9 lags + 3 interactions | **Now outdated** (P2) | after P2: 28 = 5 prior-day OHLCV + 7 technical + 6 price lags + 2 sentiment + 6 sentiment lags + 2 interactions (§3) |
-| S6 | 667 days of sentiment scored (181+248+83+155) | **Now outdated** (P2) | those 4 CSVs are still committed but unread. After P2: 22,383 titles scored; KO has 2,995 trading days with news, NVDA 1,737 |
-| S7 | 86 train / 23 test | **Now outdated** (P2) | after P2: 2,154 train / 239 val / 598 test. Supported on 8 Nov (86/9/23) |
-| S8 | Enhanced confusion matrix TN 3, FP 5, FN 7, TP 8 | **Contradicted** | after P2: TN 178, FP 125, FN 169, TP 126. On 8 Nov: TN 3, FP 5, FN 8, TP 7 |
-| S9 | Sentiment holds five of the top six importance slots, behind only Price_SMA_Ratio | **Contradicted** | after P2: sentiment holds 2 of the top 6 (`sentiment_score_lag_2` second, `sentiment_score_lag_3` fourth); `prev_RSI_14` is first |
-| S10 | Each article scored by VADER, TextBlob and FinBERT plus the feed's own score, averaged per day with a disagreement spread | **Now outdated** (P2) | after P2: FinBERT only, titles only, no spread (`src/sentiment/analyzer.py`). Supported on 8 Nov |
-| S11 | Finnhub and NewsAPI clients written but never wired | Supported historically; **now outdated** | they were deleted in M3a (`2442804`); the repo no longer contains them |
-| S12 | Fetches cached to CSV so re-runs skip the network | **Now outdated** (P5: the collector was deleted) | Was `src/sentiment/collector.py:62-69`, last present at `2793ac7`. The pipeline now reads local FNSPID files and never touches the network |
-| S13 | Two pipelines deliberately separated; regression split into its own package; three scripts collapsed into one CLI; 630 added / 1,330 deleted | Supported historically (`6b9e912`: 630+/1,330−); **now outdated** | M3a merged both back behind one `main.py` (`af20cd8`); `regression_model_predict_stock_price/` no longer exists |
-| S14 | Logistic, random forest and XGBoost behind one class with predict/predict_proba | Supported, with caveats | `src/models/classification.py`; all three types build from the config since P3 (AUD-016 fixed); XGBoost early stopping not implemented (AUD-015) |
-| S15 | Classification splits chronological, scaler fit on training only | Supported | `StockFeatureEngineer.prepare_modeling_data` and `scale_features` in `src/features/engineering.py` (still true after P2; tested in `tests/test_p2_pipeline.py`) |
-| S16 | Default two GRU layers of 128, 60-day windows, 5-day forecast | Supported | `configs/config.yaml` regression section |
-| S17 | SARIMA fitted on training residuals, added back onto the forecast | Supported | `src/models/ensemble.py:73-99`; `src/evaluation/visualization.py:79` onward |
-| S18 | Regression early stopping monitored the test set (disclosed) | Supported historically; **fixed in P3** | Was `main.py:331` (AUD-004). Early stopping now watches a validation set. The before and after are measured in `docs/analysis/p3-regression-as-found.json` and `p3-regression-honest.json` |
-| S19 | "sklearn-style interface" actually trains with `train()` | Supported | `src/models/classification.py:126` |
-| S20 | "Fewer API calls after refactor": pending | Not yet | no evidence in repo or history; the card is correctly shown as pending |
+| S1 | Card: direction accuracy without → with sentiment, 48.8% → 50.8% (KO, 598 test days) | Supported | `p2-results-data.json` run 0: 0.4883 → 0.5084, 598 test days |
+| S2 | Card: difference +2.0 pts, 95% interval −1.8 to +6.0, 10,000 paired resamples, includes zero | Supported | README Results; `p2-results-data.json` |
+| S3 | Card: always guessing "down" 50.7% | Supported | `p2-results-data.json` run 0: `majority_direction` down, 0.5067 |
+| S4 | Card: forecast MAE $2.66 vs $1.96 (IBM, 5 seeds, 185 test samples) | Supported | `docs/analysis/p4-regression-honest.json`; README Results |
+| S5 | Card: the GRU beats the naive forecast on 0 of 5 seeds; the rule needed 5 of 5 | Supported | README Results and "The finding" |
+| S6 | Card: MAE gap $0.31, original $2.35 vs corrected $2.66, same seeds; combines both leak fixes with a validation split (660 training samples, not 737) | Supported | `docs/analysis/p4-regression.md`: lines 35–36 (737/0 against 660/69) and 152 ("the effect of all of them together") |
+| S7 | Summary: revisiting the project showed how data leakage and limited test data had affected the results | Supported | AUD-004 (leakage); the 23-sample test set (audit; README) |
+| S8 | Stack: Python, FinBERT, scikit-learn, TensorFlow/Keras, pytest; period 2025–2026; link to this repo | Supported | `requirements.txt`; README intro (2025 coursework, rebuilt 2026); the repo is public |
+| S9 | Built in 2025 for COS30018 Intelligent Systems at Swinburne University of Technology | Supported | `main.py:2` and the audit (COS30018); the audit doc's folder name (Intelligent Systems); Swinburne confirmed by Phil, 16 Dec 2026 |
+| S10 | The submitted report showed F1 rising from 0.22 to 0.57 | Supported | README, "What the 2025 version got wrong" |
+| S11 | After the assignment Phil was still curious about what news adds beyond prices, and went back in July 2026 | Supported (Phil) | Phil's own account, confirmed 16 Dec 2026; the audit is dated 25 Jul 2026 |
+| S12 | The audit, run with Claude Code: README results not what the code printed; two forecaster leaks; 23 test samples because the news API returned only recent articles; the F1 improvement not reproducible | Supported | audit: auditor line, AUD-002, AUD-004; README "What the 2025 version got wrong" |
+| S13 | Rebuilt Aug–Nov 2026; direction now on 14 years of daily news and prices; forecaster scaling and early stopping use only training and validation data; success criteria written before any results | Supported | README intro and "The finding"; classification 2010-01-04 → 2023-12-28 (§3); P3 (`src/data/splitting.py`, `src/models/forecaster.py`) |
+| S14 | FNSPID (Dong, Fan and Peng, 2024), CC BY-NC 4.0; KO 2010–2023 gives 598 test days | Supported | README "The data"; `data/raw/FNSPID_PRICES.md`; §3 |
+| S15 | FinBERT scores each headline; a headline counts towards the next trading day, never its own | Supported | `src/sentiment/analyzer.py`; `src/sentiment/daily.py` (the day rule, §3) |
+| S16 | The same random forest on 18 price features, then plus 10 sentiment features; the two success rules | Supported | §3 (features); README "The finding" (both rules) |
+| S17 | One CLI and one YAML config; split 2,154 / 239 / 598; scaler fitted on training rows only | Supported | `main.py`; `configs/config.yaml`; §3; `src/features/engineering.py` (`scale_features`) |
+| S18 | GRU, two layers of 128, 60-day windows of IBM prices and indicators, next five closes, optional SARIMA on residuals; scalers on training rows; early stopping on a validation set; test scored once | Supported | `configs/config.yaml` (`n_layers: 2`, `layer_size: 128`, `layer_type: GRU`, `n_steps: 60`, `lookup_step: 5`); `src/models/ensemble.py`; `src/models/forecaster.py` |
+| S19 | During the refactor, deterministic outputs were checked against a pre-refactor snapshot | Supported | `tools/harness.py`; §5 (M3a and later comparisons) |
+| S20 | `reproduce` reruns the headline direction run and the forecaster at its one configured seed, not the comparisons or the five seeds; direction exact, forecaster within $0.01 because training runs aren't bit-identical | Supported | README "Reproduce it with one command"; `src/reproduce.py`; `regression.reproduce_tolerance_dollars`; PHI-182 |
+| S21 | A GitHub-hosted Windows runner runs it on every push to `main`; its first two runs, 8 Dec 2026, both reported a match | Supported | `.github/workflows/reproduce.yml` (`windows-latest`); runs 48043306687 and 48048609895, both `RESULT: MATCH` (the complete run history on 16 Dec) |
+| S22 | Results: 292 / 304 / 303 correct of 598; three comparison runs reach the same conclusion; not comparable with the 2025 F1 | Supported | `p2-results-data.json` confusion matrices (baseline TN 205 + TP 87; enhanced TN 178 + TP 126; down days TN + FP = 303); README table |
+| S23 | The price-only baseline scored below the majority guess in the headline run and all three comparisons | Supported | `p2-results-data.json` runs 0–3 (0.488 < 0.507, 0.485 < 0.530, 0.486 < 0.511, 0.473 < 0.545); README Limits |
+| S24 | Reflection: together the original setup's choices made the error look about 12% lower; 304 vs 303; the naive forecast beat the GRU on every seed | Supported | $0.31 / $2.66 = 11.7% (`p4-regression.md`); S22; README Results (0 of 5) |
+| S25 | Next experiment: sentiment into the five-day forecaster, not yet done | Supported | README "How it was built, and what's next"; the regression pipeline reads no sentiment (§1) |
+| S26 | Development note: Claude Code ran the audit and wrote the rebuild's code under Phil's direction; Phil set the scope, made the data and design decisions, and approved each milestone after review | Supported (Phil) | audit auditor line; README "How it was built"; Phil's role confirmed by Phil, 16 Dec 2026 |
 
-**Pattern:** every number that came from the 2025 report contradicts what this code produces
-today, before and after P2. After P2 the honest headline is "no measurable effect". Every structural claim holds. The CV's F1 line (C8) and the "public" label (C1)
-are the two that a reader could check and find false.
+### What became of the old rows
+
+| Old row (8 Nov to 8 Dec) | Old status | Now |
+|---|---|---|
+| C1 "public portfolio project" | Contradicted | same wording, now true: C1 |
+| C2 stack | Supported | unchanged: C2 |
+| C3 audit findings (credentials, "fabricated" results, leakage, ~23 samples) | Supported | reworded by Phil as an AI-assisted audit: C3 |
+| C4 "removed ~40% dead code" | Contradicted (overstated) | removed; the refactor line is now C4 |
+| C5 src/ layout, one YAML config, one CLI | Supported | folded into C4 (configuration) |
+| C6 "repaired the test suite" | Supported | folded into C4 (automated tests) |
+| C7 deterministic artifacts bit-identical | Supported | folded into C4 (deterministic outputs) |
+| C8 F1 0.22 → 0.57 on 35 features | Contradicted | removed from the CV; C5 states the measured result |
+| C9 "leakage fix and FNSPID migration in progress" | Out of date | removed; C5 |
+| C10 summary | Supported since P5 | unchanged: C6 |
+| S1 F1 0.2222 → 0.5714 | Contradicted | removed as a result; kept only as the 2025 report's claim (S10) |
+| S2 accuracy 39.1% → 47.8% | Contradicted | replaced by S1 |
+| S3 ROC AUC 0.3917, +0.000 | Contradicted | removed |
+| S4 35 vs 18 features | Now outdated | replaced by S16 (18, plus 10) |
+| S5 the 35-feature breakdown | Now outdated | removed |
+| S6 667 days of sentiment | Now outdated | removed |
+| S7 86 train / 23 test | Now outdated | replaced by S17; 23 kept as the audit's finding (S12) |
+| S8 confusion matrix TN 3, FP 5, FN 7, TP 8 | Contradicted | replaced by S22 |
+| S9 sentiment in five of the top six importances | Contradicted | removed |
+| S10 VADER, TextBlob, FinBERT and the feed's score | Now outdated | replaced by S15 (FinBERT only) |
+| S11 Finnhub and NewsAPI clients never wired | Now outdated | removed |
+| S12 fetches cached to CSV | Now outdated | removed |
+| S13 two pipelines separated, 630+/1,330− | Now outdated | removed; S17 (one CLI) |
+| S14 logistic, RF, XGBoost behind one class | Supported, with caveats | removed (only the random forest is described) |
+| S15 chronological splits, scaler on training only | Supported | kept: S17 |
+| S16 GRU 2 × 128, 60-day windows, 5-day forecast | Supported | kept: S18 |
+| S17 SARIMA on training residuals | Supported | kept: S18 |
+| S18 early stopping monitored the test set (disclosed) | Supported historically | now told as one of the two leaks, fixed: S12, S13, S18 |
+| S19 "sklearn-style interface" trains with `train()` | Supported | removed |
+| S20 "Fewer API calls after refactor": pending | Not yet | removed (the collector it described was deleted in P5) |
+| PHI-166 review, unlisted: three interaction terms | true on 8 Nov | removed (P2 left two, and the case study no longer lists features) |
+| PHI-166 review, unlisted: XGBoost in the stack line | true on 8 Nov (wired, unused) | removed from the stack |
+| PHI-166 review, unlisted: "wire the two dormant news sources" | out of date | removed; the next step is S25 |
+
+**Pattern:** before P6, every number from the 2025 report contradicted this code, and the
+CV's F1 line and the "public" label were the two claims a reader could check and find
+false. Since P6 Part 2 the CV and the case study state only what this repo shows, the
+2025 F1 appears only as the report's unreproduced claim, and the two personal facts
+(S11, S26) are Phil's own account.
 
 ---
 
@@ -998,6 +1060,8 @@ end and joins P6. The milestones are PHI-171 (P1) to PHI-176 (P6).
 **Status, 26 Nov 2026:** P1 to P4 are done and reviewed. **P5 is done and awaits review**
 (see the P5 update at the top); the README's wording goes to Phil to read. P6 (claims
 sync, go public) is what remains.
+**Status, 16 Dec 2026:** P6 is done and awaits review: the repo is public, and the CV
+and the case study carry this repo's results (§7).
 **P2 was done on 12 Nov.** Its result: no measurable effect of sentiment,
 in the pre-declared headline and in all three comparison runs.
 

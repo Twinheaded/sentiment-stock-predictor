@@ -232,11 +232,18 @@ def leak_block(records, settings):
     higher = sum(h["test"]["mae"] > f["test"]["mae"]
                  for h, f in zip(honest["runs"], found["runs"]))
     seeds = len(honest["runs"])
+    # The fix changed more than the two leaks (PHI-199), so the gap is
+    # described as the effect of all of the changes together.
     return [
         f"With both leaks in place the forecaster's mean test error was "
-        f"{usd(found_mean)}. Without them it is {usd(honest_mean)}. The leaks "
-        f"made the error look {usd(gap)} smaller, "
-        f"{gap / honest_mean * 100:.0f}% of the honest error. The honest "
+        f"{usd(found_mean)}. With the corrected setup it is "
+        f"{usd(honest_mean)}. The {usd(gap)} gap, "
+        f"{gap / honest_mean * 100:.0f}% of the honest error, is the combined "
+        f"effect of everything the fix changed: scalers fitted on training "
+        f"rows only, a validation set for early stopping, and gaps at the "
+        f"split boundaries. The validation set and the gaps left "
+        f"{honest['data']['train_samples']} training samples instead of "
+        f"{found['data']['train_samples']}. The honest "
         f"error is the higher of the two on {higher} of {seeds} seeds. Even "
         f"with the leaks, the forecaster's error was below the naive "
         f"forecast's ({usd(found['naive_forecast']['mae'])}) on "

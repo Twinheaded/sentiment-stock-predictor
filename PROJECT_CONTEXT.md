@@ -59,11 +59,13 @@ downloads on different scales there (`data/raw/FNSPID_PRICES.md`). The repair is
 `yfinance` is no longer imported. The numbers were recorded again on this file
 (`docs/analysis/p4-regression.md`): **the forecaster still does not beat the naive
 forecast** (honest test MAE $2.66 mean over five seeds against $1.96; below it on
-0 of 5 seeds), and the leaks had made its error look $0.31 smaller (as found
-$2.35). The as-found numbers come from commit `309a8cb`'s unchanged code reading a
-derived copy of the same repaired rows; 49 of its 5,025 input cells are one unit
-in the last place off, all training data (report, section 3). P3's numbers stay as
-measured on the old yfinance cache. No classification number moved.
+0 of 5 seeds), and the as-found error was $0.31 lower ($2.35), the combined effect of
+removing both leaks and the changed train/validation split (660 training samples
+instead of 737; wording corrected by PHI-199, 18 Dec 2026). The as-found numbers
+come from commit `309a8cb`'s unchanged code reading a derived copy of the same
+repaired rows; 49 of its 5,025 input cells are one unit in the last place off, all
+training data (report, section 3). P3's numbers stay as measured on the old yfinance
+cache. No classification number moved.
 
 **Updated 25 Nov 2026 by P4 Phase C (PHI-174, run logs and plots):** every verb of
 `main.py` that produces a number (`analyze-sentiment`, `train-models` and the three
@@ -223,8 +225,12 @@ every run is identical.
   The case study is `src/content/projects/market-sentiment.md` at the same commit.
 - **§7 is re-run** against the new CV, the new case study and this public repo. Every row
   is Supported. The old rows and what became of each are listed under §7.
-- **Found while checking, not fixed here:** the README credits the whole $0.31 to the
-  leaks, and its limits line misstates what the interval rules out (PHI-199).
+- **Found while checking, fixed by PHI-199 (18 Dec 2026):** the README credited the
+  whole $0.31 to the leaks, and its limits line misstated what the interval rules out.
+  The README's leak sentence, its limits line and the P4 report's opening now agree
+  with the case study on the main interpretation. One difference remains, tracked
+  separately: the case study credits the whole drop from 737 to 660 training samples
+  to the validation set, though 8 of the 77 went to the gaps at the split boundaries.
 
 Everything here was observed on this laptop on 8 Nov 2026 unless marked *estimate* or
 dated otherwise. File references are `path:line` at `2b3f24d` unless a line says P2;

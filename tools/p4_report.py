@@ -29,13 +29,37 @@ for _stream in (sys.stdout, sys.stderr):
         pass
 
 # The tables and sentences are the ones P3's report uses, so the two reports
-# read the same way.
+# read the same way. The leak sentence is the exception: P4 has its own
+# (PHI-199), and P3's report keeps its wording as a dated record.
 from tools.p3_report import (  # noqa: E402
-    by_day_table, claim_sentence, headline_table, leak_sentence, range_row,
+    by_day_table, claim_sentence, headline_table, range_row,
     repeat_sentence, spread_cell, usd)
 
 SETTINGS_FILE = ROOT / "tools" / "p4_regression.yaml"
 P3_SETTINGS_FILE = ROOT / "tools" / "p3_regression.yaml"
+
+
+def leak_sentence(as_found, honest):
+    """The gap between the two records, credited to everything the fix changed.
+
+    The fix removed both leaks and also set aside a validation set and gaps at
+    the split boundaries, so the training set shrank; the gap is the effect of
+    all of these together (section 8 of the report).
+    """
+    a = as_found["summary"]["test_mae"]["mean"]
+    h = honest["summary"]["test_mae"]["mean"]
+    worse = sum(hr["test"]["mae"] > ar["test"]["mae"]
+                for ar, hr in zip(as_found["runs"], honest["runs"]))
+    seeds = len(honest["runs"])
+    return (f"With the leaks in place the mean test MAE was {usd(a)}; with the "
+            f"corrected setup it is {usd(h)}. The {usd(abs(h - a))} gap "
+            f"({abs(h - a) / h * 100:.0f}% of the honest error) is the combined "
+            f"effect of everything the fix changed: training-only scalers, a "
+            f"validation set for early stopping, and gaps at the split boundaries. "
+            f"The validation set and the gaps left "
+            f"{honest['data']['train_samples']} training samples instead of "
+            f"{as_found['data']['train_samples']} (section 8). The honest error is "
+            f"higher than the as-found error on {worse} of {seeds} seeds.")
 
 
 def check_comparable(as_found, honest):

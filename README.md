@@ -96,7 +96,7 @@ Leakage means information from the test period reaching the model before it is t
 The rebuild fits the scalers on training rows only, stops on a separate validation set, and scores the test set once at the end. Both versions were then run on the same test samples with the same seeds.
 
 <!-- results:leak:begin (written by tools/readme_results.py from docs/analysis/p4-regression-as-found.json, docs/analysis/p4-regression-honest.json; don't edit by hand) -->
-With both leaks in place the forecaster's mean test error was $2.35. Without them it is $2.66. The leaks made the error look $0.31 smaller, 12% of the honest error. The honest error is the higher of the two on 5 of 5 seeds. Even with the leaks, the forecaster's error was below the naive forecast's ($1.96) on 0 of 5 seeds.
+With both leaks in place the forecaster's mean test error was $2.35. With the corrected setup it is $2.66. The $0.31 gap, 12% of the honest error, is the combined effect of everything the fix changed: scalers fitted on training rows only, a validation set for early stopping, and gaps at the split boundaries. The validation set and the gaps left 660 training samples instead of 737. The honest error is the higher of the two on 5 of 5 seeds. Even with the leaks, the forecaster's error was below the naive forecast's ($1.96) on 0 of 5 seeds.
 
 <sub>Source: `docs/analysis/p4-regression-as-found.json` and `docs/analysis/p4-regression-honest.json`, written into this file by `tools/readme_results.py`. Full report: [`docs/analysis/p4-regression.md`](docs/analysis/p4-regression.md).</sub> <!-- results:leak:end -->
 
@@ -111,7 +111,7 @@ With both leaks in place the forecaster's mean test error was $2.35. Without the
 ## Limits
 
 - **The price-only baseline is weak.** It scored below the majority guess in the headline run and in all three comparisons. So "sentiment didn't help" means it didn't help this model.
-- **"No measurable effect" is not "no effect".** An effect smaller than the interval's width could not be seen on these test sets.
+- **"No measurable effect" is not "no effect".** The headline run's interval is compatible with a small decline and with a moderate improvement, so neither can be ruled out on these test sets.
 - **The test prices are partly outside the training range.** Both direction models take dollar-level prices as inputs, and many test days closed above anything in the training period. The exploratory run removed those inputs and found no lead.
 - **Narrow scope.** Two tickers, one untuned model and one seed for direction. One ticker, one test window of about nine months and overlapping test samples for the forecaster, with no interval. Its five seeds measure the luck of training, not the luck of the data.
 - **The forecaster is not bit-for-bit repeatable.** Separate runs of the same seed on the same machine differed in about the seventh decimal place of a dollar. The cause is not known. No reported figure changes, and it is why the one command has a tolerance.
